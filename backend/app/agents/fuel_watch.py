@@ -172,8 +172,12 @@ class GeminiFuelAgent:
     def __call__(self, system: str, user: str, timeout: float) -> FuelReply:
         from .gemini_web import search
 
-        reply = search(system, user, timeout)
+        reply = search(system, user, timeout, queries=self.QUERIES, start_urls=self.START_URLS)
         return FuelReply(text=reply.text, seen_urls=reply.seen_urls)
+
+    QUERIES = ["prix gasoil Maroc aujourd'hui dirhams litre", "prix essence sans plomb Maroc aujourd'hui dirhams"]
+    START_URLS = ["https://www.globalpetrolprices.com/Morocco/diesel_prices/",
+                  "https://www.globalpetrolprices.com/Morocco/gasoline_prices/"]
 
 
 def make_fuel_agent() -> FuelAgent:

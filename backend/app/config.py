@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     # "claude" (default) or "gemini". Gemini reads its key from GEMINI_API_KEY (free tier works).
     ai_provider: str = "claude"
     gemini_model: str = "gemini-3.5-flash-lite"
-    gemini_web_tools: str = "google_search,url_context"  # tools the web agents may use
+    gemini_web_tools: str = "url_context"  # add google_search on a paid key; free keys get 429
     ai_timeout_seconds: float = 5.0
     ai_max_retries: int = 2
 

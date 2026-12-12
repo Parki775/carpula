@@ -11,6 +11,7 @@
     python -m app.cli clear-demo               remove all demo data (real accounts are untouched)
     python -m app.cli ai-check                 one real Claude call per pricing task: status, time, text
     python -m app.cli fuel-check               run the fuel price agent once (proposals wait for approval)
+    python -m app.cli car-lookup MAKE MODEL    look up a car's consumption (the proposal waits for approval)
 """
 
 import getpass
@@ -105,6 +106,20 @@ def ai_check() -> None:
         print("Timed out: raise CARPULA_AI_TIMEOUT_SECONDS in .env, or try CARPULA_AI_MODEL=claude-haiku-5-5.")
 
 
+def car_lookup(make: str, model: str) -> None:
+    from .agents.car_lookup import run_car_lookup
+
+    print(f"Looking up {make} {model} on the web (can take a minute)...")
+    p = run_car_lookup(make, model)
+    print(f"Proposal #{p.id}: {p.status} (agent {p.agent_status}, {p.agent_latency_ms} ms)")
+    if p.l_per_100km is not None:
+        print(f"  {p.fuel_type}, {p.l_per_100km} L/100 km, {len(p.sources or [])} source(s)")
+    for src in p.sources or []:
+        print(f"  - {src['url']}: {src['quote'][:120]}")
+    if p.reason:
+        print("Note:", p.reason)
+
+
 def fuel_check() -> None:
     from .agents.fuel_watch import make_fuel_agent, run_fuel_check
 
@@ -155,6 +170,8 @@ def main(argv: list[str]) -> None:
         ai_check()
     elif argv[:1] == ["fuel-check"]:
         fuel_check()
+    elif argv[:1] == ["car-lookup"] and len(argv) >= 3:
+        car_lookup(argv[1], " ".join(argv[2:]))
     elif argv[:1] == ["make-admin"] and len(argv) == 2:
         make_admin(argv[1])
     elif argv[:1] == ["create-admin"] and len(argv) == 3:

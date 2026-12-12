@@ -16,6 +16,10 @@ on:
         description: "Gemini model (empty = the app's default)"
         required: false
         default: ""
+      car:
+        description: "Also look up a car, e.g. 'Dacia Logan 1.5 dCi 95' (make first)"
+        required: false
+        default: ""
       gemini_tools:
         description: "Gemini web tools (empty = google_search,url_context)"
         required: false
@@ -45,9 +49,11 @@ jobs:
           CARPULA_AI_ENABLED: "true"
           GEMINI_MODEL_INPUT: ${{ inputs.gemini_model }}
           GEMINI_TOOLS_INPUT: ${{ inputs.gemini_tools }}
+          CAR_INPUT: ${{ inputs.car }}
         run: |
           if [ -n "$GEMINI_TOOLS_INPUT" ]; then export CARPULA_GEMINI_WEB_TOOLS="$GEMINI_TOOLS_INPUT"; fi
           if [ -n "$GEMINI_MODEL_INPUT" ]; then export CARPULA_GEMINI_MODEL="$GEMINI_MODEL_INPUT"; fi
           python -m app.cli init-db
           python -m app.cli seed-demo --if-empty > /dev/null
           python -m app.cli fuel-check
+          if [ -n "$CAR_INPUT" ]; then python -m app.cli car-lookup $CAR_INPUT; fi

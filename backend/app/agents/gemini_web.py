@@ -8,9 +8,13 @@ run. The agents' code checks only accept sources from this set, so a model can't
 never saw. Key: GEMINI_API_KEY. Model: CARPULA_GEMINI_MODEL.
 """
 
+import base64
+import html
 import os
+import re
 import time
 from dataclasses import dataclass
+from urllib.parse import parse_qs, quote_plus, urlsplit
 
 import httpx
 
@@ -50,22 +54,91 @@ def seen_urls_in(candidate: dict, client: httpx.Client) -> set[str]:
     return seen
 
 
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/130.0 Safari/537.36", "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8"}
+
+
+def _ddg(query: str, client: httpx.Client) -> list[str]:
+    r = client.post("https://html.duckduckgo.com/html/", data={"q": query}, headers=UA, timeout=10.0)
+    out = []
+    for href in re.findall(r'class="result__a"[^>]*href="([^"]+)"', r.text):
+        href = html.unescape(href)
+        if "uddg=" in href:
+            href = parse_qs(urlsplit(href).query).get("uddg", [""])[0]
+        if href.startswith("http") and "duckduckgo.com" not in href:
+            out.append(href)
+    return out
+
+
+def _unwrap_bing(url: str) -> str | None:
+    """Bing result links look like bing.com/ck/a?...&u=a1<base64 of the real URL>."""
+    if "bing.com/ck/" not in url:
+        return url
+    u = parse_qs(urlsplit(url).query).get("u", [""])[0]
+    if not u.startswith("a1"):
+        return None
+    raw = u[2:]
+    try:
+        return base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode()
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def _bing(query: str, client: httpx.Client) -> list[str]:
+    r = client.get(f"https://www.bing.com/search?q={quote_plus(query)}&setlang=fr", headers=UA, timeout=10.0)
+    links = re.findall(r'<li class="b_algo".*?<a[^>]+href="(https?://[^"]+)"', r.text, re.S)
+    return [u for u in (_unwrap_bing(html.unescape(x)) for x in links) if u and u.startswith("http")]
+
+
+def find_pages(queries: list[str], per_query: int = 4, client: httpx.Client | None = None) -> list[str]:
+    """Result pages for each query (DuckDuckGo, then Bing). Search by code, so the free tier works."""
+    own = client is None
+    client = client or httpx.Client(follow_redirects=True)
+    pages: list[str] = []
+    try:
+        for q in queries:
+            for engine in (_ddg, _bing):
+                try:
+                    found = [u for u in engine(q, client) if u not in pages][:per_query]
+                except httpx.HTTPError:
+                    found = []
+                if found:
+                    pages += found
+                    break
+    finally:
+        if own:
+            client.close()
+    return pages
+
+
 def search(system: str, user: str, timeout: float, model: str | None = None,
-           api_key: str | None = None) -> WebReply:
+           api_key: str | None = None, queries: list[str] | None = None,
+           start_urls: list[str] | None = None) -> WebReply:
+    """Ask Gemini with web tools. With `queries`, code searches first and Gemini reads the result
+    pages (plus `start_urls`) with URL context: this works on the free tier, where Google Search
+    grounding may be unavailable."""
     key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
     if not key:
         raise AgentError("GEMINI_API_KEY is not set", retryable=False)
+    started = time.monotonic()
+    if queries or start_urls:
+        pages = list(start_urls or [])
+        pages += [u for u in find_pages(queries or []) if u not in pages]
+        pages = pages[:15]  # URL context reads at most 20 URLs per request
+        if pages:
+            user += ("\n\nRead these pages (found by a web search) and use only what they say:\n"
+                     + "\n".join(pages))
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
         "tools": [{t.strip(): {}} for t in get_settings().gemini_web_tools.split(",") if t.strip()],
         "generationConfig": {"temperature": 0.1},
     }
-    started = time.monotonic()
     with httpx.Client() as client:
         try:
+            left = max(5.0, timeout - (time.monotonic() - started))
             r = client.post(URL.format(model=model or get_settings().gemini_model), json=body,
-                            timeout=timeout, headers={"x-goog-api-key": key})
+                            timeout=left, headers={"x-goog-api-key": key})
         except httpx.TimeoutException as e:
             raise AgentTimeout(str(e)) from e
         except httpx.HTTPError as e:

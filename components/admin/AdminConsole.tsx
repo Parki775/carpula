@@ -18,6 +18,11 @@ type FuelCheck = {
   id: number; created_at: string; result: string; reason: string; agent_status: string;
   agent_attempts: number; agent_latency_ms: number | null;
 };
+type CarLookup = {
+  id: number; created_at: string; make: string; model: string; fuel_type: FuelType | null; l_per_100km: string | null;
+  sources: { url: string; quote: string }[]; status: "pending" | "approved" | "rejected"; reason: string;
+  agent_status: string; agent_latency_ms: number | null;
+};
 type Toll = { id: number; from_place: string; to_place: string; highway: boolean; toll_mad: string | null; source: string };
 type Criteria = {
   runs: number;
@@ -79,6 +84,7 @@ function Console({ name }: { name: string }) {
   const pending = useApi<FuelRow[]>("/admin/fuel-prices/pending", 15000);
   const checks = useApi<FuelCheck[]>("/admin/fuel-checks?limit=8", 15000);
   const cars = useApi<CarModel[]>("/admin/car-models");
+  const lookups = useApi<CarLookup[]>("/admin/car-lookups?limit=8", 15000);
   const tolls = useApi<Toll[]>("/admin/tolls");
   const criteria = useApi<Criteria>("/admin/criteria", 10000);
   const log = useApi<LogEntry[]>("/admin/price-log?limit=30", 10000);
@@ -169,6 +175,7 @@ function Console({ name }: { name: string }) {
             <h2 className="section-h"><span className="section-ic"><CarIcon size={18} aria-hidden="true" /></span> Car models</h2>
             <p className="muted small">Drivers pick one when posting. Trips already posted keep the figures they were priced with.</p>
           </div>
+          <CarLookups rows={lookups.data} error={lookups.error} onDone={() => { lookups.reload(); cars.reload(); }} />
           <ErrorNote>{cars.error}</ErrorNote>
           {!cars.data ? <SkeletonCards count={1} height={160} /> : (
             <div className="card table-wrap" style={{ padding: 8 }}>
@@ -401,6 +408,96 @@ function FuelChecks({ rows, onRun }: { rows: FuelCheck[] | undefined; onRun: () 
               <span className={"badge " + (["proposed", "partial", "unchanged"].includes(c.result) ? "badge-accent" : "badge-warn")}>
                 {CHECK_LABELS[c.result] ?? c.result}{c.agent_latency_ms != null ? `, ${Math.round(c.agent_latency_ms / 1000)} s` : ""}
               </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CarLookups({ rows, error, onDone }: { rows: CarLookup[] | undefined; error?: string; onDone: () => void }) {
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [running, setRunning] = useState(false);
+  const [busy, setBusy] = useState(0);
+  const [msg, setMsg] = useState("");
+  const lookUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRunning(true);
+    setMsg("");
+    try {
+      const r = await api<CarLookup>("/admin/car-lookups", { method: "POST", body: { make: make.trim(), model: model.trim() } });
+      setMsg(r.status === "pending" ? "Found. Check the sources below, then approve or reject." : `Not proposed: ${r.reason}`);
+      setMake("");
+      setModel("");
+      onDone();
+    } catch (err) {
+      setMsg((err as Error).message);
+    } finally {
+      setRunning(false);
+    }
+  };
+  const decide = async (id: number, action: "approve" | "reject") => {
+    setBusy(id);
+    setMsg("");
+    try {
+      await api(`/admin/car-lookups/${id}/${action}`, { method: "POST" });
+      onDone();
+    } catch (err) {
+      setMsg((err as Error).message);
+    } finally {
+      setBusy(0);
+    }
+  };
+  const waiting = (rows ?? []).filter((r) => r.status === "pending");
+  const recent = (rows ?? []).filter((r) => r.status !== "pending").slice(0, 4);
+  return (
+    <div className="card stack g12">
+      <h3 className="row g8"><RobotIcon size={18} aria-hidden="true" /> Look up a car with the AI</h3>
+      <p className="muted small">The car agent searches the web for the maker&apos;s fuel consumption. Code checks the figure and its sources; it only joins the list once you approve it.</p>
+      <form className="row g8 wrap" onSubmit={lookUp} style={{ alignItems: "flex-end" }}>
+        <Field label="Make" htmlFor="lookup-make"><input id="lookup-make" className="input" value={make} onChange={(e) => setMake(e.target.value)} placeholder="Dacia" required minLength={2} /></Field>
+        <Field label="Model" htmlFor="lookup-model"><input id="lookup-model" className="input" value={model} onChange={(e) => setModel(e.target.value)} placeholder="Sandero 1.0 TCe 90" required /></Field>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={running}>{running ? "Searching… (up to a minute)" : "Look up"}</button>
+      </form>
+      <ErrorNote>{error}</ErrorNote>
+      {msg && <p className="muted small" role="status">{msg}</p>}
+      {waiting.map((r) => (
+        <div key={r.id} className="card stack g12 pending">
+          <div className="row between g12 wrap">
+            <span className="row g12 wrap">
+              <span className="strong">{r.make} {r.model}</span>
+              <span><span className="price price-md">{r.l_per_100km}</span><span className="unit">L/100 km</span></span>
+              <span className="badge" style={{ textTransform: "capitalize" }}>{r.fuel_type}</span>
+              {r.reason && <span className="muted small">{r.reason}</span>}
+            </span>
+            <span className="row g8">
+              <button type="button" className="btn btn-secondary btn-sm" disabled={!!busy} onClick={() => decide(r.id, "reject")}>
+                <XIcon size={16} aria-hidden="true" /> Reject
+              </button>
+              <button type="button" className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => decide(r.id, "approve")}>
+                <CheckIcon size={16} aria-hidden="true" /> {busy === r.id ? "Saving…" : "Approve"}
+              </button>
+            </span>
+          </div>
+          <ul className="stack g8 small" style={{ margin: 0, paddingLeft: 18 }}>
+            {r.sources.map((src) => (
+              <li key={src.url}>
+                <a href={src.url} target="_blank" rel="noreferrer noopener" style={{ wordBreak: "break-all" }}>{src.url}</a>
+                <div className="muted">&ldquo;{src.quote}&rdquo;</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {recent.length > 0 && (
+        <div className="stack g8">
+          {recent.map((r) => (
+            <div key={r.id} className="row between g12 small" style={{ alignItems: "flex-start" }}>
+              <span className="num muted" style={{ whiteSpace: "nowrap" }}>{when(r.created_at)}</span>
+              <span className="grow ink-2">{r.make} {r.model}{r.l_per_100km ? `, ${r.l_per_100km} L/100 km` : ""}{r.status === "rejected" && r.reason ? `: ${r.reason}` : ""}</span>
+              <span className={"badge " + (r.status === "approved" ? "badge-accent" : "badge-warn")}>{r.status === "approved" ? "Approved" : "Not added"}</span>
             </div>
           ))}
         </div>
