@@ -75,8 +75,9 @@ class GeminiTollAgent:
     def __call__(self, system: str, user: str, timeout: float) -> FuelReply:
         from .gemini_web import search
 
-        reply = search(system, user, timeout, queries=["tarif péage autoroute ADM Maroc véhicule léger",
-                                                       "ADM tarifs péage autoroute Rabat Fès Oujda Tanger Agadir"])
+        reply = search(system, user, timeout, queries=["Autoroutes du Maroc tarifs peage vehicule leger",
+                                                       "prix peage autoroute Maroc Casablanca Rabat Fes Tanger Agadir"],
+                       start_urls=["https://www.adm.co.ma"])
         return FuelReply(text=reply.text, seen_urls=reply.seen_urls)
 
 

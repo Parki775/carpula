@@ -16,14 +16,24 @@ ROAD: dict[str, tuple[int, int]] = {
     "Tangier": (330, 260), "Ksar El Kebir": (215, 170), "Sidi Kacem": (110, 95), "Meknes": (62, 60),
     "Casablanca": (290, 220), "Rabat": (200, 150), "Khemisset": (125, 105),
     "Agadir": (670, 480), "Marrakech": (420, 330), "Beni Mellal": (220, 180), "Khenifra": (90, 80), "Azrou": (17, 20),
+    # Far south, on the N1 down to Agadir.
+    "Tiznit": (760, 560), "Guelmim": (865, 645), "Tan-Tan": (990, 745), "Laayoune": (1310, 985), "Dakhla": (1830, 1385),
+    # Atlantic coast, on the A1/A5 up to Casablanca.
+    "El Jadida": (390, 290), "Safi": (535, 385),
+    # North-east coast, to the A2 at Taourirt.
+    "Berkane": (385, 300), "Saidia": (410, 320),
+    # South-east, over the Middle Atlas to Azrou.
+    "Midelt": (137, 130), "Errachidia": (277, 260), "Zagora": (567, 530),
 }
 
 # Roads into Ifrane, farthest place first.
 CORRIDORS: list[list[str]] = [
     ["Oujda", "Taourirt", "Guercif", "Taza", "Fez"],
+    ["Saidia", "Berkane", "Taourirt", "Guercif", "Taza", "Fez"],
     ["Tangier", "Ksar El Kebir", "Sidi Kacem", "Meknes"],
-    ["Casablanca", "Rabat", "Khemisset", "Meknes"],
-    ["Agadir", "Marrakech", "Beni Mellal", "Khenifra", "Azrou"],
+    ["Safi", "El Jadida", "Casablanca", "Rabat", "Khemisset", "Meknes"],
+    ["Dakhla", "Laayoune", "Tan-Tan", "Guelmim", "Tiznit", "Agadir", "Marrakech", "Beni Mellal", "Khenifra", "Azrou"],
+    ["Zagora", "Errachidia", "Midelt", "Azrou"],
 ]
 
 PLACES: list[str] = [IFRANE, *sorted(p for p in ROAD if p != IFRANE)]

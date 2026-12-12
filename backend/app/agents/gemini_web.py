@@ -184,7 +184,8 @@ def _generate(client: httpx.Client, key: str, model: str | None, system: str, us
 
 PICK_SYSTEM = ("You read web search result pages. List the result links most likely to state the answer "
                "to the question, best first. You may add specific pages you know publish it (for a car: the "
-               "model's page on auto-data.net, ultimatespecs.com, fiches-auto.fr or the maker's site), but only "
+               "model's page on auto-data.net, ultimatespecs.com, fiches-auto.fr or the maker's site; for tolls or "
+               "fuel: the operator's or a news site's tariff page), but only "
                "exact deep links, never home pages. Pages are opened and checked afterwards. Answer with one "
                "JSON array of URL strings and nothing else.")
 

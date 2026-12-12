@@ -41,6 +41,11 @@ TOLL_LEGS: list[tuple[str, str, bool, str | None, str]] = [
     ("Rabat", "Khemisset", True, "18", A2_SOURCE), ("Khemisset", "Meknes", True, "18", A2_SOURCE),
     ("Agadir", "Marrakech", True, "80", PLACEHOLDER), ("Marrakech", "Beni Mellal", False, None, ""),
     ("Beni Mellal", "Khenifra", False, None, ""), ("Khenifra", "Azrou", False, None, ""), ("Azrou", IFRANE, False, None, ""),
+    ("Dakhla", "Laayoune", False, None, ""), ("Laayoune", "Tan-Tan", False, None, ""), ("Tan-Tan", "Guelmim", False, None, ""),
+    ("Guelmim", "Tiznit", False, None, ""), ("Tiznit", "Agadir", False, None, ""),
+    ("Safi", "El Jadida", True, "35", PLACEHOLDER), ("El Jadida", "Casablanca", True, "25", PLACEHOLDER),
+    ("Saidia", "Berkane", False, None, ""), ("Berkane", "Taourirt", False, None, ""),
+    ("Zagora", "Errachidia", False, None, ""), ("Errachidia", "Midelt", False, None, ""), ("Midelt", "Azrou", False, None, ""),
 ]
 
 
