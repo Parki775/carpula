@@ -11,6 +11,11 @@ name: Fuel price check
 
 on:
   workflow_dispatch:
+    inputs:
+      gemini_model:
+        description: "Gemini model (empty = the app's default)"
+        required: false
+        default: ""
   # schedule:
   #   - cron: "0 5 * * *"
 
@@ -34,7 +39,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CARPULA_AI_PROVIDER: ${{ secrets.GEMINI_API_KEY != '' && 'gemini' || 'claude' }}
           CARPULA_AI_ENABLED: "true"
+          GEMINI_MODEL_INPUT: ${{ inputs.gemini_model }}
         run: |
+          if [ -n "$GEMINI_MODEL_INPUT" ]; then export CARPULA_GEMINI_MODEL="$GEMINI_MODEL_INPUT"; fi
           python -m app.cli init-db
           python -m app.cli seed-demo --if-empty > /dev/null
           python -m app.cli fuel-check
