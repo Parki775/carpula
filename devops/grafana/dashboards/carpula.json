@@ -1,30 +1,32 @@
 {
-  "uid": "carpula-agents",
-  "title": "Carpula agents",
-  "schemaVersion": 39,
-  "version": 1,
-  "refresh": "30s",
-  "time": {
-    "from": "now-6h",
-    "to": "now"
-  },
+  "uid": "carpula-kpis",
+  "title": "Carpula KPIs",
   "tags": [
     "carpula"
   ],
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "description": "The 2 KPIs, same as the web app's /status page and GET /kpi.",
   "panels": [
     {
       "id": 1,
-      "title": "Eval criteria C1-C5: pass rate",
-      "type": "timeseries",
+      "type": "stat",
+      "title": "API error rate (24 h) - worry above 2 %",
+      "description": "Technical KPI: share of API requests in the last 24 h that ended in a 5xx.",
       "datasource": {
         "type": "prometheus",
         "uid": "prom"
       },
       "gridPos": {
-        "x": 0,
-        "y": 0,
+        "h": 9,
         "w": 12,
-        "h": 8
+        "x": 0,
+        "y": 0
       },
       "targets": [
         {
@@ -33,30 +35,66 @@
             "type": "prometheus",
             "uid": "prom"
           },
-          "expr": "sum by (criterion) (rate(carpula_criteria_total{result=\"pass\"}[15m])) / sum by (criterion) (rate(carpula_criteria_total[15m]))",
-          "legendFormat": "{{criterion}}"
+          "expr": "100 * sum(increase(carpula_http_requests_total{code_class=\"5xx\"}[24h])) / clamp_min(sum(increase(carpula_http_requests_total[24h])), 1)",
+          "instant": false,
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "noValue": "No data yet",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto"
       }
     },
     {
       "id": 2,
-      "title": "Eval criteria: fails (total)",
-      "type": "bargauge",
+      "type": "stat",
+      "title": "Agent C5 pass rate (24 h) - worry below 90 %",
+      "description": "Agent KPI: share of AI price texts in the last 24 h that passed the C5 output filter.",
       "datasource": {
         "type": "prometheus",
         "uid": "prom"
       },
       "gridPos": {
+        "h": 9,
+        "w": 12,
         "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 8
+        "y": 0
       },
       "targets": [
         {
@@ -65,176 +103,50 @@
             "type": "prometheus",
             "uid": "prom"
           },
-          "expr": "sum by (criterion) (carpula_criteria_total{result=\"fail\"})",
-          "legendFormat": "{{criterion}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      }
-    },
-    {
-      "id": 3,
-      "title": "Agent outcomes by task",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prom"
-          },
-          "expr": "sum by (task, status) (rate(carpula_agent_task_total[15m]))",
-          "legendFormat": "{{task}} {{status}}"
+          "expr": "100 * sum(increase(carpula_criteria_total{criterion=\"C5_output_filter\",result=\"pass\"}[24h])) / sum(increase(carpula_criteria_total{criterion=\"C5_output_filter\"}[24h]))",
+          "instant": false,
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "noValue": "No data yet",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 90
+              }
+            ]
+          }
         },
         "overrides": []
-      }
-    },
-    {
-      "id": 4,
-      "title": "Agent latency p50 / p95",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
       },
-      "gridPos": {
-        "x": 12,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prom"
-          },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(carpula_agent_latency_seconds_bucket[15m])))",
-          "legendFormat": "p50"
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prom"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(carpula_agent_latency_seconds_bucket[15m])))",
-          "legendFormat": "p95"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 5,
-      "title": "Price flow outcomes",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 16,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prom"
-          },
-          "expr": "sum by (outcome) (increase(carpula_price_flow_total[1h]))",
-          "legendFormat": "{{outcome}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      }
-    },
-    {
-      "id": 6,
-      "title": "Verdicts shown to riders",
-      "type": "piechart",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 16,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prom"
-          },
-          "expr": "sum by (label) (carpula_verdict_total)",
-          "legendFormat": "{{label}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      }
-    },
-    {
-      "id": 7,
-      "title": "Fuel price checks by result",
-      "type": "bargauge",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 24,
-        "w": 24,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prom"
-          },
-          "expr": "sum by (result) (fuel_check_total)",
-          "legendFormat": "{{result}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto"
       }
     }
   ]

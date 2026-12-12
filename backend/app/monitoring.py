@@ -12,3 +12,4 @@ price_flow = Counter("carpula_price_flow_total", "Price flow runs by outcome", [
 criteria = Counter("carpula_criteria_total", "Eval criteria checked in production", ["criterion", "result"])
 verdicts = Counter("carpula_verdict_total", "Verdicts shown to riders, by label", ["label"])
 fuel_checks = Counter("fuel_check_total", "Fuel price agent runs by result", ["result"])
+http_requests = Counter("carpula_http_requests_total", "API responses by status class (KPI: error rate)", ["code_class"])

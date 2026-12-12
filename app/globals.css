@@ -533,3 +533,11 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; 
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Status page (/status): the 2 KPIs */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.kpi { border-top: 4px solid var(--good); }
+.kpi-value { color: var(--ink); margin: 0; }
+.kpi-nodata { border-top-color: var(--line-strong); }
+.kpi-alert { border-top-color: var(--danger-ink); background: color-mix(in srgb, var(--danger-soft) 55%, var(--surface)); }
+.kpi-alert .kpi-value { color: var(--danger-ink); }

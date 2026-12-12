@@ -9,12 +9,14 @@ monitoring (/metrics, /admin/criteria).
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import make_asgi_app
 
-from . import notify  # noqa: F401  (registers event handlers)
+from . import kpi, notify  # noqa: F401  (notify registers event handlers)
 from .config import check_production, get_settings
+from .db import get_db
 from .events import bus
 from .pricing import orchestrator  # noqa: F401  (registers event handlers)
 from .routes import admin, auth, bookings, notifications, trips
@@ -47,6 +49,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Counts requests and 5xx errors for the error-rate KPI. Added last = outermost, so it sees every response.
+app.add_middleware(kpi.RequestCounterMiddleware)
 
 for module in (auth, trips, bookings, notifications, admin):
     app.include_router(module.router)
@@ -58,3 +62,9 @@ app.mount("/metrics", make_asgi_app())
 @app.get("/health", tags=["monitoring"])
 def health() -> dict:
     return {"ok": True}
+
+
+@app.get("/kpi", tags=["monitoring"])
+def get_kpi(db: Session = Depends(get_db)) -> dict:
+    """The 2 KPIs (public): API error rate and the agent's C5 pass rate, last 24 h."""
+    return kpi.kpis(db)
