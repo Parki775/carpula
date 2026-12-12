@@ -23,6 +23,10 @@ type CarLookup = {
   sources: { url: string; quote: string }[]; status: "pending" | "approved" | "rejected"; reason: string;
   agent_status: string; agent_latency_ms: number | null;
 };
+type TollProposal = {
+  id: number; created_at: string; from_place: string; to_place: string; toll_mad: string | null;
+  sources: { url: string; quote: string }[]; status: "pending" | "approved" | "rejected"; reason: string; agent_status: string;
+};
 type Toll = { id: number; from_place: string; to_place: string; highway: boolean; toll_mad: string | null; source: string };
 type Criteria = {
   runs: number;
@@ -86,6 +90,7 @@ function Console({ name }: { name: string }) {
   const cars = useApi<CarModel[]>("/admin/car-models");
   const lookups = useApi<CarLookup[]>("/admin/car-lookups?limit=8", 15000);
   const tolls = useApi<Toll[]>("/admin/tolls");
+  const tollProps = useApi<TollProposal[]>("/admin/toll-proposals?limit=30", 15000);
   const criteria = useApi<Criteria>("/admin/criteria", 10000);
   const log = useApi<LogEntry[]>("/admin/price-log?limit=30", 10000);
   const placeholders = (tolls.data ?? []).filter((t) => t.source.startsWith("placeholder")).length;
@@ -197,6 +202,7 @@ function Console({ name }: { name: string }) {
             <h2 className="section-h"><span className="section-ic"><RoadHorizonIcon size={18} aria-hidden="true" /></span> Highway tolls</h2>
             <p className="muted small">One row per leg between two stops. A highway leg without a toll stops every trip on it from being priced.</p>
           </div>
+          <TollAgent rows={tollProps.data} error={tollProps.error} onDone={() => { tollProps.reload(); tolls.reload(); }} />
           <ErrorNote>{tolls.error}</ErrorNote>
           {!tolls.data ? <SkeletonCards count={1} height={300} /> : (
             <div className="card table-wrap" style={{ padding: 8 }}>
@@ -498,6 +504,89 @@ function CarLookups({ rows, error, onDone }: { rows: CarLookup[] | undefined; er
               <span className="num muted" style={{ whiteSpace: "nowrap" }}>{when(r.created_at)}</span>
               <span className="grow ink-2">{r.make} {r.model}{r.l_per_100km ? `, ${r.l_per_100km} L/100 km` : ""}{r.status === "rejected" && r.reason ? `: ${r.reason}` : ""}</span>
               <span className={"badge " + (r.status === "approved" ? "badge-accent" : "badge-warn")}>{r.status === "approved" ? "Approved" : "Not added"}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TollAgent({ rows, error, onDone }: { rows: TollProposal[] | undefined; error?: string; onDone: () => void }) {
+  const [running, setRunning] = useState(false);
+  const [busy, setBusy] = useState(0);
+  const [msg, setMsg] = useState("");
+  const run = async () => {
+    setRunning(true);
+    setMsg("");
+    try {
+      const out = await api<TollProposal[]>("/admin/toll-checks", { method: "POST" });
+      const n = out.filter((p) => p.status === "pending").length;
+      const failed = out.find((p) => p.from_place === "-");
+      setMsg(failed ? `Not proposed: ${failed.reason}` : n ? `${n} toll${n > 1 ? "s" : ""} to check below.` : "No changes found: the tolls match the ADM tariff the agent read.");
+      onDone();
+    } catch (err) {
+      setMsg((err as Error).message);
+    } finally {
+      setRunning(false);
+    }
+  };
+  const decide = async (id: number, action: "approve" | "reject") => {
+    setBusy(id);
+    setMsg("");
+    try {
+      await api(`/admin/toll-proposals/${id}/${action}`, { method: "POST" });
+      onDone();
+    } catch (err) {
+      setMsg((err as Error).message);
+    } finally {
+      setBusy(0);
+    }
+  };
+  const waiting = (rows ?? []).filter((r) => r.status === "pending");
+  const recent = (rows ?? []).filter((r) => r.status === "rejected").slice(0, 4);
+  return (
+    <div className="card stack g12">
+      <div className="row between g12 wrap">
+        <h3 className="row g8"><RobotIcon size={18} aria-hidden="true" /> Toll agent</h3>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={run} disabled={running}>{running ? "Checking… (up to a minute)" : "Check tolls with the AI"}</button>
+      </div>
+      <p className="muted small">Reads the ADM tariff on the web for every highway leg. Code checks each amount against the pages it read; the table only changes when you approve.</p>
+      <ErrorNote>{error}</ErrorNote>
+      {msg && <p className="muted small" role="status">{msg}</p>}
+      {waiting.map((r) => (
+        <div key={r.id} className="card stack g12 pending">
+          <div className="row between g12 wrap">
+            <span className="row g12 wrap">
+              <span className="strong">{r.from_place} → {r.to_place}</span>
+              <span><span className="price price-md">{r.toll_mad}</span><span className="unit">MAD</span></span>
+            </span>
+            <span className="row g8">
+              <button type="button" className="btn btn-secondary btn-sm" disabled={!!busy} onClick={() => decide(r.id, "reject")}>
+                <XIcon size={16} aria-hidden="true" /> Reject
+              </button>
+              <button type="button" className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => decide(r.id, "approve")}>
+                <CheckIcon size={16} aria-hidden="true" /> {busy === r.id ? "Saving…" : "Approve"}
+              </button>
+            </span>
+          </div>
+          <ul className="stack g8 small" style={{ margin: 0, paddingLeft: 18 }}>
+            {r.sources.map((src) => (
+              <li key={src.url}>
+                <a href={src.url} target="_blank" rel="noreferrer noopener" style={{ wordBreak: "break-all" }}>{src.url}</a>
+                <div className="muted">&ldquo;{src.quote}&rdquo;</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {recent.length > 0 && (
+        <div className="stack g8">
+          {recent.map((r) => (
+            <div key={r.id} className="row between g12 small" style={{ alignItems: "flex-start" }}>
+              <span className="num muted" style={{ whiteSpace: "nowrap" }}>{when(r.created_at)}</span>
+              <span className="grow ink-2">{r.from_place === "-" ? r.reason : `${r.from_place} → ${r.to_place}${r.toll_mad ? `, ${r.toll_mad} MAD` : ""}: ${r.reason || "rejected"}`}</span>
+              <span className="badge badge-warn">Not used</span>
             </div>
           ))}
         </div>

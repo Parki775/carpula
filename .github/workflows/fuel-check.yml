@@ -56,4 +56,5 @@ jobs:
           python -m app.cli init-db
           python -m app.cli seed-demo --if-empty > /dev/null
           python -m app.cli fuel-check
+          python -m app.cli toll-check
           if [ -n "$CAR_INPUT" ]; then python -m app.cli car-lookup $CAR_INPUT; fi

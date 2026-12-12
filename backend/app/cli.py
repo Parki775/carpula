@@ -12,6 +12,7 @@
     python -m app.cli ai-check                 one real Claude call per pricing task: status, time, text
     python -m app.cli fuel-check               run the fuel price agent once (proposals wait for approval)
     python -m app.cli car-lookup MAKE MODEL    look up a car's consumption (the proposal waits for approval)
+    python -m app.cli toll-check               look up the ADM tolls of the highway legs (proposals wait)
 """
 
 import getpass
@@ -120,6 +121,18 @@ def car_lookup(make: str, model: str) -> None:
         print("Note:", p.reason)
 
 
+def toll_check() -> None:
+    from .agents.toll_check import run_toll_check
+
+    print("Looking up the ADM highway tolls on the web (can take a minute)...")
+    for p in run_toll_check():
+        line = f"  {p.from_place} -> {p.to_place}: {p.toll_mad} MAD, {p.status}" if p.from_place != "-" else f"  {p.status}"
+        print(line + (f" ({p.reason})" if p.reason else ""))
+        for src in p.sources or []:
+            print(f"      {src['url']}: {src['quote'][:100]}")
+    print("Approve or reject proposals in the admin console (Highway tolls).")
+
+
 def fuel_check() -> None:
     from .agents.fuel_watch import make_fuel_agent, run_fuel_check
 
@@ -172,6 +185,8 @@ def main(argv: list[str]) -> None:
         ai_check()
     elif argv[:1] == ["fuel-check"]:
         fuel_check()
+    elif argv[:1] == ["toll-check"]:
+        toll_check()
     elif argv[:1] == ["car-lookup"] and len(argv) >= 3:
         car_lookup(argv[1], " ".join(argv[2:]))
     elif argv[:1] == ["make-admin"] and len(argv) == 2:

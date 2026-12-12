@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from .. import trips_logic as tl
-from ..models import CarModel, CarProposal, FuelCheck, FuelPrice, PriceLog, TollSegment
+from ..models import CarModel, CarProposal, FuelCheck, FuelPrice, PriceLog, TollProposal, TollSegment
 from ..pricing.fuel_tolls import latest_fuel_price
 from ..security import DB, AdminUser
 from .trips import car_view
@@ -245,6 +245,65 @@ def upsert_toll(body: TollIn, _: AdminUser, db: DB) -> dict:
     db.commit()
     return {"id": seg.id, "from_place": seg.from_place, "to_place": seg.to_place, "highway": seg.highway,
             "toll_mad": None if seg.toll_mad is None else str(seg.toll_mad), "source": seg.source}
+
+
+# ── Toll agent: ADM tolls looked up on the web, approved by an admin ──────
+
+def toll_proposal_view(p: TollProposal) -> dict:
+    return {"id": p.id, "created_at": p.created_at.isoformat() if p.created_at else None,
+            "segment_id": p.segment_id, "from_place": p.from_place, "to_place": p.to_place,
+            "toll_mad": None if p.toll_mad is None else str(p.toll_mad), "sources": p.sources or [],
+            "status": p.status, "reason": p.reason, "agent_status": p.agent_status,
+            "agent_latency_ms": p.agent_latency_ms}
+
+
+@router.post("/toll-checks", status_code=status.HTTP_201_CREATED)
+def run_toll_check_now(_: AdminUser) -> list[dict]:
+    """Runs the toll agent now for every highway leg (can take up to a minute)."""
+    from ..agents.toll_check import run_toll_check
+
+    return [toll_proposal_view(p) for p in run_toll_check()]
+
+
+@router.get("/toll-proposals")
+def toll_proposals(_: AdminUser, db: DB, limit: int = 30) -> list[dict]:
+    rows = db.scalars(select(TollProposal).order_by(TollProposal.id.desc()).limit(min(limit, 100)))
+    return [toll_proposal_view(p) for p in rows]
+
+
+def _pending_toll(db, proposal_id: int) -> TollProposal:
+    p = db.get(TollProposal, proposal_id)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Proposal not found.")
+    if p.status != "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, f"This proposal is already {p.status}.")
+    return p
+
+
+@router.post("/toll-proposals/{proposal_id}/approve")
+def approve_toll(proposal_id: int, admin: AdminUser, db: DB) -> dict:
+    """Updates the leg's toll; trips still waiting for a price are priced again."""
+    from ..agents.toll_check import reprice_waiting
+
+    p = _pending_toll(db, proposal_id)
+    seg = db.get(TollSegment, p.segment_id) if p.segment_id else None
+    if seg is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That leg is no longer in the toll table.")
+    host = (p.sources or [{}])[0].get("url", "")[:120]
+    seg.highway, seg.toll_mad = True, p.toll_mad
+    seg.source = f"ADM tariff via toll agent, approved ({host})"[:200]
+    p.status, p.decided_by = "approved", admin.id
+    db.commit()
+    reprice_waiting()
+    return toll_proposal_view(p)
+
+
+@router.post("/toll-proposals/{proposal_id}/reject")
+def reject_toll(proposal_id: int, admin: AdminUser, db: DB) -> dict:
+    p = _pending_toll(db, proposal_id)
+    p.status, p.decided_by = "rejected", admin.id
+    db.commit()
+    return toll_proposal_view(p)
 
 
 # ── Price flow log and checks ────────────────────────────────────────────

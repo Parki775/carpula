@@ -227,6 +227,29 @@ class TollSegment(Base):
     source: Mapped[str] = mapped_column(String(200), default="")
 
 
+class TollProposal(Base):
+    """A highway leg's toll looked up by the toll agent. Waits for an admin: approving it updates
+    the toll table; pricing only ever reads toll_segments.
+
+    status: pending | approved | rejected   (rejected also covers figures that failed the checks)
+    """
+
+    __tablename__ = "toll_proposals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    segment_id: Mapped[int | None] = mapped_column(ForeignKey("toll_segments.id"))
+    from_place: Mapped[str] = mapped_column(String(80))
+    to_place: Mapped[str] = mapped_column(String(80))
+    toll_mad: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+    sources: Mapped[list | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)
+    reason: Mapped[str] = mapped_column(String(500), default="")
+    agent_status: Mapped[str] = mapped_column(String(30), default="")
+    agent_latency_ms: Mapped[int | None] = mapped_column(Integer)
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
 class Notification(Base):
     __tablename__ = "notifications"
 

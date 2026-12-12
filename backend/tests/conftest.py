@@ -74,7 +74,11 @@ def no_real_fuel_agent():
 
     fuel_watch.agent_factory = lambda: None
     car_lookup.agent_factory = lambda: None
+    from app.agents import toll_check
+
+    toll_check.agent_factory = lambda: None
     yield
+    toll_check.agent_factory = toll_check.make_toll_agent
     fuel_watch.agent_factory = fuel_watch.default_agent
     car_lookup.agent_factory = car_lookup.make_car_agent
 
