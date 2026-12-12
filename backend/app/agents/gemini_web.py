@@ -9,6 +9,7 @@ never saw. Key: GEMINI_API_KEY. Model: CARPULA_GEMINI_MODEL.
 """
 
 import base64
+import logging
 import html
 import os
 import re
@@ -21,6 +22,7 @@ import httpx
 from ..config import get_settings
 from ..pricing.agent import AgentError, AgentRefused, AgentTimeout
 
+log = logging.getLogger("carpula.gemini_web")
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 BLOCKED = ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII")
 
@@ -114,54 +116,91 @@ def find_pages(queries: list[str], per_query: int = 4, client: httpx.Client | No
 def search(system: str, user: str, timeout: float, model: str | None = None,
            api_key: str | None = None, queries: list[str] | None = None,
            start_urls: list[str] | None = None) -> WebReply:
-    """Ask Gemini with web tools. With `queries`, code searches first and Gemini reads the result
-    pages (plus `start_urls`) with URL context: this works on the free tier, where Google Search
-    grounding may be unavailable."""
+    """Ask Gemini with web tools. With `queries`, Gemini first reads search engines' result pages
+    and picks links (code search as a fallback), then reads those pages plus `start_urls` with URL
+    context. This works on the free tier, where Google Search grounding returns 429."""
     key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
     if not key:
         raise AgentError("GEMINI_API_KEY is not set", retryable=False)
     started = time.monotonic()
     if queries or start_urls:
         pages = list(start_urls or [])
-        pages += [u for u in find_pages(queries or []) if u not in pages]
+        if queries:
+            with httpx.Client() as c:
+                found = pick_results(c, key, model, user, queries, max(5.0, timeout / 3))
+            if not found:
+                found = find_pages(queries)
+            pages += [u for u in found if u not in pages]
         pages = pages[:15]  # URL context reads at most 20 URLs per request
+        log.info("pages to read: %s", pages)
         if pages:
             user += ("\n\nRead these pages (found by a web search) and use only what they say:\n"
                      + "\n".join(pages))
+    with httpx.Client() as client:
+        cand = _generate(client, key, model, system, user, max(5.0, timeout - (time.monotonic() - started)))
+        text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [])
+        if not text.strip():
+            raise AgentError(f"no text in response (finishReason={cand.get('finishReason')})", retryable=True)
+        if time.monotonic() - started > timeout:
+            raise AgentTimeout("web search ran out of time")
+        seen = seen_urls_in(cand, client)
+        log.info("pages read: %s", sorted(seen))
+        return WebReply(text=text, seen_urls=seen)
+
+
+def _generate(client: httpx.Client, key: str, model: str | None, system: str, user: str, timeout: float) -> dict:
+    """One generateContent call with the web tools; returns the first candidate."""
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
         "tools": [{t.strip(): {}} for t in get_settings().gemini_web_tools.split(",") if t.strip()],
         "generationConfig": {"temperature": 0.1},
     }
-    with httpx.Client() as client:
+    try:
+        r = client.post(URL.format(model=model or get_settings().gemini_model), json=body,
+                        timeout=timeout, headers={"x-goog-api-key": key})
+    except httpx.TimeoutException as e:
+        raise AgentTimeout(str(e)) from e
+    except httpx.HTTPError as e:
+        raise AgentError(f"connection: {e}", retryable=True) from e
+    if r.status_code != 200:
         try:
-            left = max(5.0, timeout - (time.monotonic() - started))
-            r = client.post(URL.format(model=model or get_settings().gemini_model), json=body,
-                            timeout=left, headers={"x-goog-api-key": key})
-        except httpx.TimeoutException as e:
-            raise AgentTimeout(str(e)) from e
-        except httpx.HTTPError as e:
-            raise AgentError(f"connection: {e}", retryable=True) from e
-        if r.status_code != 200:
-            try:
-                msg = r.json().get("error", {}).get("message", "")
-            except ValueError:
-                msg = r.text[:200]
-            raise AgentError(f"{r.status_code}: {msg}", retryable=r.status_code == 429 or r.status_code >= 500)
+            msg = r.json().get("error", {}).get("message", "")
+        except ValueError:
+            msg = r.text[:200]
+        raise AgentError(f"{r.status_code}: {msg}", retryable=r.status_code == 429 or r.status_code >= 500)
 
-        data = r.json()
-        if (data.get("promptFeedback") or {}).get("blockReason"):
-            raise AgentRefused(data["promptFeedback"]["blockReason"])
-        candidates = data.get("candidates") or []
-        if not candidates:
-            raise AgentError("no candidates in response", retryable=True)
-        cand = candidates[0]
-        if cand.get("finishReason") in BLOCKED:
-            raise AgentRefused(cand["finishReason"])
-        text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [])
-        if not text.strip():
-            raise AgentError(f"no text in response (finishReason={cand.get('finishReason')})", retryable=True)
-        if time.monotonic() - started > timeout:
-            raise AgentTimeout("web search ran out of time")
-        return WebReply(text=text, seen_urls=seen_urls_in(cand, client))
+    data = r.json()
+    if (data.get("promptFeedback") or {}).get("blockReason"):
+        raise AgentRefused(data["promptFeedback"]["blockReason"])
+    candidates = data.get("candidates") or []
+    if not candidates:
+        raise AgentError("no candidates in response", retryable=True)
+    cand = candidates[0]
+    if cand.get("finishReason") in BLOCKED:
+        raise AgentRefused(cand["finishReason"])
+    return cand
+
+
+PICK_SYSTEM = ("You read web search result pages. List the result links most likely to state the answer "
+               "to the question, best first, as one JSON array of URL strings and nothing else.")
+
+
+def pick_results(client: httpx.Client, key: str, model: str | None, question: str, queries: list[str],
+                 timeout: float) -> list[str]:
+    """Gemini reads search engines' result pages (URL context) and picks the links to open."""
+    pages = []
+    for q in queries:
+        pages += [f"https://www.bing.com/search?q={quote_plus(q)}", f"https://html.duckduckgo.com/html/?q={quote_plus(q)}"]
+    user = f"Question: {question}\n\nSearch result pages:\n" + "\n".join(pages) + "\n\nGive up to 8 links."
+    try:
+        cand = _generate(client, key, model, PICK_SYSTEM, user, timeout)
+    except (AgentError, AgentRefused, AgentTimeout):
+        return []
+    text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [])
+    out = []
+    for u in re.findall(r"https?://[^\s\"'\]\),]+", text):
+        u = _unwrap_bing(html.unescape(u))
+        if u and "bing.com" not in u and "duckduckgo.com" not in u and u not in out:
+            out.append(u)
+    return out[:8]

@@ -158,6 +158,8 @@ def make_admin(email: str) -> None:
 
 
 def main(argv: list[str]) -> None:
+    import logging
+    logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
     if argv[:1] == ["create-db"]:
         create_db()
     elif argv[:1] == ["init-db"]:
