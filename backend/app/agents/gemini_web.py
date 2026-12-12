@@ -58,7 +58,7 @@ def search(system: str, user: str, timeout: float, model: str | None = None,
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "tools": [{"google_search": {}}, {"url_context": {}}],
+        "tools": [{t.strip(): {}} for t in get_settings().gemini_web_tools.split(",") if t.strip()],
         "generationConfig": {"temperature": 0.1},
     }
     started = time.monotonic()

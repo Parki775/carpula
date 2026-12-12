@@ -70,9 +70,13 @@ def no_real_fuel_agent():
     """No test may reach the web: the fuel agent is off unless a test passes a fake one."""
     from app.agents import fuel_watch
 
+    from app.agents import car_lookup
+
     fuel_watch.agent_factory = lambda: None
+    car_lookup.agent_factory = lambda: None
     yield
     fuel_watch.agent_factory = fuel_watch.default_agent
+    car_lookup.agent_factory = car_lookup.make_car_agent
 
 
 @pytest.fixture

@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from .. import trips_logic as tl
-from ..models import CarModel, FuelCheck, FuelPrice, PriceLog, TollSegment
+from ..models import CarModel, CarProposal, FuelCheck, FuelPrice, PriceLog, TollSegment
 from ..pricing.fuel_tolls import latest_fuel_price
 from ..security import DB, AdminUser
 from .trips import car_view
@@ -77,6 +77,68 @@ def edit_car_model(car_id: int, body: CarIn, _: AdminUser, db: DB) -> dict:
     if car is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Car model not found.")
     return _save_car(db, car, body)
+
+
+# ── Car agent: consumption looked up on the web, approved by an admin ──────
+
+class CarLookupIn(BaseModel):
+    make: str = Field(min_length=2, max_length=60)
+    model: str = Field(min_length=1, max_length=80)
+
+
+def car_proposal_view(p: CarProposal) -> dict:
+    return {"id": p.id, "created_at": p.created_at.isoformat() if p.created_at else None,
+            "make": p.make, "model": p.model, "fuel_type": p.fuel_type,
+            "l_per_100km": str(p.l_per_100km) if p.l_per_100km is not None else None,
+            "sources": p.sources or [], "status": p.status, "reason": p.reason,
+            "agent_status": p.agent_status, "agent_latency_ms": p.agent_latency_ms,
+            "car_model_id": p.car_model_id}
+
+
+@router.post("/car-lookups", status_code=status.HTTP_201_CREATED)
+def look_up_car(body: CarLookupIn, _: AdminUser) -> dict:
+    """Runs the car agent now (can take up to a minute). The result waits for approval."""
+    from ..agents.car_lookup import run_car_lookup
+
+    return car_proposal_view(run_car_lookup(body.make, body.model))
+
+
+@router.get("/car-lookups")
+def car_lookups(_: AdminUser, db: DB, limit: int = 20) -> list[dict]:
+    rows = db.scalars(select(CarProposal).order_by(CarProposal.id.desc()).limit(min(limit, 100)))
+    return [car_proposal_view(p) for p in rows]
+
+
+def _pending_proposal(db, proposal_id: int) -> CarProposal:
+    p = db.get(CarProposal, proposal_id)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Proposal not found.")
+    if p.status != "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, f"This proposal is already {p.status}.")
+    return p
+
+
+@router.post("/car-lookups/{proposal_id}/approve")
+def approve_car_lookup(proposal_id: int, admin: AdminUser, db: DB) -> dict:
+    """Adds the car model, or updates its consumption if that make and model already exist."""
+    p = _pending_proposal(db, proposal_id)
+    car = db.scalar(select(CarModel).where(CarModel.make == p.make, CarModel.model == p.model))
+    if car is None:
+        car = CarModel(make=p.make, model=p.model, active=True)
+        db.add(car)
+    car.fuel_type, car.l_per_100km = p.fuel_type, p.l_per_100km
+    db.flush()
+    p.status, p.decided_by, p.car_model_id = "approved", admin.id, car.id
+    db.commit()
+    return car_proposal_view(p)
+
+
+@router.post("/car-lookups/{proposal_id}/reject")
+def reject_car_lookup(proposal_id: int, admin: AdminUser, db: DB) -> dict:
+    p = _pending_proposal(db, proposal_id)
+    p.status, p.decided_by = "rejected", admin.id
+    db.commit()
+    return car_proposal_view(p)
 
 
 # ── Fuel prices ──────────────────────────────────────────────────────────

@@ -188,6 +188,31 @@ class FuelCheck(Base):
     agent_raw: Mapped[str | None] = mapped_column(Text)
 
 
+class CarProposal(Base):
+    """A car's consumption looked up by the car agent. Waits for an admin: approving it adds (or
+    updates) the car model; pricing only ever reads car_models.
+
+    status: pending | approved | rejected   (rejected also covers lookups that failed the checks)
+    """
+
+    __tablename__ = "car_proposals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    make: Mapped[str] = mapped_column(String(60))
+    model: Mapped[str] = mapped_column(String(80))
+    fuel_type: Mapped[str | None] = mapped_column(String(10))
+    l_per_100km: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    sources: Mapped[list | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)
+    reason: Mapped[str] = mapped_column(String(500), default="")
+    agent_status: Mapped[str] = mapped_column(String(30), default="")
+    agent_latency_ms: Mapped[int | None] = mapped_column(Integer)
+    agent_raw: Mapped[str | None] = mapped_column(Text)
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    car_model_id: Mapped[int | None] = mapped_column(ForeignKey("car_models.id"))
+
+
 class TollSegment(Base):
     """One leg between two neighbouring places. `highway` legs must have a toll fee (K1)."""
 
