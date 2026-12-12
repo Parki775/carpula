@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     ai_model: str = "claude-opus-5-5"
     # "claude" (default) or "gemini". Gemini reads its key from GEMINI_API_KEY (free tier works).
     ai_provider: str = "claude"
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     ai_timeout_seconds: float = 5.0
     ai_max_retries: int = 2
 
