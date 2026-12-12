@@ -1,0 +1,32 @@
+# Render Blueprint for the Carpula API (Render dashboard -> New -> Blueprint -> pick this repo).
+# Deploys are triggered by the CI deploy job (RENDER_DEPLOY_HOOK_URL) after the tests pass,
+# so Render's own auto-deploy is off.
+services:
+  - type: web
+    name: carpula-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: CARPULA_ENV
+        value: production
+      - key: CARPULA_DATABASE_URL
+        fromDatabase:
+          name: carpula-db
+          property: connectionString
+      - key: CARPULA_JWT_SECRET
+        generateValue: true
+      - key: CARPULA_CORS_ORIGINS
+        sync: false # e.g. ["https://carpula.vercel.app"]
+      - key: CARPULA_AI_ENABLED
+        value: "false"
+      - key: ANTHROPIC_API_KEY
+        sync: false # only needed when CARPULA_AI_ENABLED is true
+
+databases:
+  - name: carpula-db
+    plan: free

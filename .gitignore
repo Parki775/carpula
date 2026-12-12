@@ -9,3 +9,6 @@ next-env.d.ts
 .env.local
 .env.*.local
 backend/.env
+
+# Vercel CLI link (created by vercel pull)
+.vercel
