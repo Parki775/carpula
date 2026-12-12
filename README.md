@@ -2,7 +2,7 @@
 
 Carpula is a ride-sharing app for **Al Akhawayn University (AUI)** students. It connects drivers and riders travelling between **Ifrane and other Moroccan cities** (Fez, Meknes, Rabat, Casablanca, Marrakech, Oujda and more).
 
-Every trip gets a **fair price per seat**, calculated in code from distance, the car's fuel use, the approved pump price, highway tolls and driving time. An **AI agent (Claude)** explains that price in plain language. Riders see the fair price **next to the driver's own price**, with the difference, before they request a seat.
+Every trip gets a **fair price per seat**, calculated in code from distance, the car's fuel use, the approved pump price, highway tolls and driving time. An **AI agent (Google Gemini)** explains that price in plain language. Riders see the fair price **next to the driver's own price**, with the difference, before they request a seat.
 
 | | |
 |---|---|
@@ -24,7 +24,7 @@ Every trip gets a **fair price per seat**, calculated in code from distance, the
 | `backend/app/pricing/` | Price flow: formula (`rules.py`), fuel & tolls, orchestrator, AI agent + harness |
 | `backend/app/agents/fuel_watch.py` | Daily fuel price agent (proposes prices, an admin approves them) |
 | `backend/tests/` | Unit and flow tests (fake AI agent, no network) |
-| `backend/evals/` | Live 5x eval against the real Claude agent |
+| `backend/evals/` | Live 5x eval against the real Gemini agent |
 | `.github/workflows/` | CI/CD, the manual eval, the fuel check |
 | `devops/` | Prometheus + Grafana (the 2 KPI panels) |
 
@@ -82,16 +82,16 @@ npx tsc --noEmit
 npm run build
 ```
 
-### Live eval, 5 runs (real agent: Claude or Gemini)
+### Live eval, 5 runs (real Gemini agent)
 ```powershell
 cd backend
-$env:ANTHROPIC_API_KEY = "..."      # your own key; never commit it
+$env:GEMINI_API_KEY = "..."         # your own key (the free tier works); never commit it
+$env:CARPULA_AI_PROVIDER = "gemini"
 .venv\Scripts\python evals/run_eval_5x.py
 ```
-With Gemini instead (free tier): set `$env:GEMINI_API_KEY = "..."` and `$env:CARPULA_AI_PROVIDER = "gemini"`, then run the same command.
 This uses one fixed case, **Ifrane → Rabat**: 200 km, 150 min, 3 seats, diesel 4.1 L/100 km at 15.89 MAD/L, 36 MAD tolls, so **80.43 MAD per seat**. It runs the real agent's price explanation 5 times through the production harness and checks criterion **C5** on each run: no invented numbers and no off-platform payment, contact details or links. It prints every run and `C5: X/5 passed`, saves `backend/evals/results.json`, and exits with an error if fewer than 4 of 5 pass.
 
-On GitHub: **Actions → Eval (5x, real agent) → Run workflow**. It uses Gemini when the `GEMINI_API_KEY` secret is set, otherwise Claude with `ANTHROPIC_API_KEY`.
+On GitHub: **Actions → Eval (5x, real agent) → Run workflow** (uses the `GEMINI_API_KEY` secret). Latest run: **C5: 5/5 passed** with `gemini-3.5-flash-lite`.
 
 ---
 
@@ -117,8 +117,7 @@ GitHub → Settings → Secrets and variables → Actions:
 | `VERCEL_ORG_ID` | deploy: Vercel project link |
 | `VERCEL_PROJECT_ID` | deploy: Vercel project link |
 | `RENDER_DEPLOY_HOOK_URL` | deploy: triggers the Render backend deploy |
-| `ANTHROPIC_API_KEY` | `eval.yml` (and `fuel-check.yml`) |
-| `GEMINI_API_KEY` | `eval.yml` and `fuel-check.yml` (free alternative; when set, they use Gemini) |
+| `GEMINI_API_KEY` | `eval.yml` and `fuel-check.yml` (the AI agents) |
 
 Runtime configuration, set in the hosting dashboards (never in code):
 
@@ -129,8 +128,9 @@ Runtime configuration, set in the hosting dashboards (never in code):
 | `CARPULA_SEED_DEMO` | Render | `true`: reloads the demo accounts and trips on start (the free instance's disk is wiped on every restart) |
 | `CARPULA_JWT_SECRET` | Render | Long random string (32+ chars). The backend **refuses to start** in production with the default. |
 | `CARPULA_CORS_ORIGINS` | Render | `["https://carpula.vercel.app"]` |
-| `ANTHROPIC_API_KEY` | Render | Anthropic API key (only if the AI is on) |
-| `CARPULA_AI_ENABLED` | Render | `true` or `false`. Prices work either way; only the AI text needs it. |
+| `GEMINI_API_KEY` | Render | Google Gemini API key (only if the AI is on) |
+| `CARPULA_AI_PROVIDER` | Render | `gemini` |
+| `CARPULA_AI_ENABLED` | Render | `true` or `false`. Prices work either way; the agents and the AI text need it. |
 | `CARPULA_ENV` | Render | `production` |
 
 ---
@@ -159,7 +159,7 @@ The AI never sets a price. It finds the inputs on the web; code checks every fig
 
 A driver whose car isn't listed types its make and model when posting. The car agent looks it up, an admin approves it, and the ride is priced automatically. Until then the ride shows "no price yet", never a guess.
 
-Provider: `CARPULA_AI_PROVIDER=gemini` with `GEMINI_API_KEY` (free tier: code has Gemini read search result pages, then the pages themselves, since Google Search grounding needs a paid key), or Claude with `ANTHROPIC_API_KEY`. Try them from the command line: `python -m app.cli fuel-check`, `toll-check`, `car-lookup Dacia "Logan 1.5 dCi 95"`.
+Provider: Google Gemini (`gemini-3.5-flash-lite`), with `CARPULA_AI_PROVIDER=gemini` and `GEMINI_API_KEY`. On the free tier, Gemini first reads search result pages to pick links, then reads those pages (Google Search grounding needs a paid key). Try them from the command line: `python -m app.cli fuel-check`, `toll-check`, `car-lookup Dacia "Logan 1.5 dCi 95"`.
 
 ## Monitoring: 2 KPIs
 
