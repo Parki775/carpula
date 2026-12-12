@@ -74,7 +74,7 @@ All demo accounts share one password: `DEMO_PASSWORD` in [`backend/app/demo.py`]
 cd backend
 .venv\Scripts\python -m pytest -q
 ```
-The tests run on in-memory SQLite with a **fake** AI agent, so they need no database, API key or network. `tests/test_eval.py` checks the pricing criteria on fixed cases: C1 (the price is correct), C3 (bad inputs are refused, never guessed) and C4 (the driver's saved price is never changed). CI runs it on every push.
+118 tests run on in-memory SQLite with a **fake** AI agent, so they need no database, API key or network. `tests/test_units.py` holds focused unit tests: each calls one function (price formula, price label, price gap, route lookup, C5 filter…) and checks its result. More are in `test_pricing.py`, `test_config.py` and `test_kpi.py`. `tests/test_eval.py` checks the pricing criteria on fixed cases: C1 (the price is correct), C3 (bad inputs are refused, never guessed) and C4 (the driver's saved price is never changed). CI runs it on every push.
 
 Frontend checks:
 ```powershell
