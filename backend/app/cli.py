@@ -6,6 +6,8 @@
     python -m app.cli create-admin EMAIL NAME  create an admin account (asks for the password)
     python -m app.cli make-admin EMAIL         make an account that signed up in the app an admin
     python -m app.cli seed-demo [STUDENTS] [TRIPS]   add demo students, trips and requests (default 80, 60)
+    python -m app.cli seed-demo --if-empty     the same, only when the demo accounts aren't there yet
+                                               (used on start when CARPULA_SEED_DEMO=true)
     python -m app.cli clear-demo               remove all demo data (real accounts are untouched)
     python -m app.cli ai-check                 one real Claude call per pricing task: status, time, text
     python -m app.cli fuel-check               run the fuel price agent once (proposals wait for approval)
@@ -157,6 +159,16 @@ def main(argv: list[str]) -> None:
         make_admin(argv[1])
     elif argv[:1] == ["create-admin"] and len(argv) == 3:
         create_admin(argv[1], argv[2])
+    elif argv == ["seed-demo", "--if-empty"]:
+        from sqlalchemy import select
+
+        from . import db as database
+        from .demo import FIXED, seed_demo
+        from .models import User
+
+        with database.SessionLocal() as db:
+            present = db.scalar(select(User.id).where(User.email == FIXED[0][1])) is not None
+        print("Demo data already present." if present else f"Added: {seed_demo()}")
     elif argv[:1] == ["seed-demo"] and len(argv) <= 3:
         from .demo import DEMO_PASSWORD, seed_demo
 
