@@ -118,7 +118,7 @@ GitHub → Settings → Secrets and variables → Actions:
 | `VERCEL_PROJECT_ID` | deploy: Vercel project link |
 | `RENDER_DEPLOY_HOOK_URL` | deploy: triggers the Render backend deploy |
 | `ANTHROPIC_API_KEY` | `eval.yml` (and `fuel-check.yml`) |
-| `GEMINI_API_KEY` | `eval.yml` (free alternative; when set, the eval uses Gemini) |
+| `GEMINI_API_KEY` | `eval.yml` and `fuel-check.yml` (free alternative; when set, they use Gemini) |
 
 Runtime configuration, set in the hosting dashboards (never in code):
 
@@ -145,6 +145,21 @@ Runtime configuration, set in the hosting dashboards (never in code):
 6. Riders see both prices and a label (fair / above cost…) decided in code.
 
 ---
+
+## AI agents: they look things up, code checks, an admin approves
+
+The AI never sets a price. It finds the inputs on the web; code checks every figure against the pages it actually read in that run; an admin approves; then the formula prices the trip.
+
+| Agent | Finds | Code checks | Admin console |
+|---|---|---|---|
+| Fuel | Morocco's diesel and petrol pump prices | 8-25 MAD/L, at most 2 MAD change, dated in the last 20 days, two websites agree | Fuel → Run a check now |
+| Car | A car's combined consumption (L/100 km) and fuel | 2.5-20 L/100 km, a page it read quotes the figure | Car models → Look up a car |
+| Toll | The ADM toll of each highway leg | 1-200 MAD, the ADM page it read quotes the amount (no sums) | Highway tolls → Check tolls with the AI |
+| Price text | The 5-line explanation riders see | C5 filter: no invented numbers, no off-platform payment or contacts | (automatic) |
+
+A driver whose car isn't listed types its make and model when posting. The car agent looks it up, an admin approves it, and the ride is priced automatically. Until then the ride shows "no price yet", never a guess.
+
+Provider: `CARPULA_AI_PROVIDER=gemini` with `GEMINI_API_KEY` (free tier: code has Gemini read search result pages, then the pages themselves, since Google Search grounding needs a paid key), or Claude with `ANTHROPIC_API_KEY`. Try them from the command line: `python -m app.cli fuel-check`, `toll-check`, `car-lookup Dacia "Logan 1.5 dCi 95"`.
 
 ## Monitoring: 2 KPIs
 
