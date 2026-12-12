@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import make_asgi_app
 
 from . import notify  # noqa: F401  (registers event handlers)
-from .config import get_settings
+from .config import check_production, get_settings
 from .events import bus
 from .pricing import orchestrator  # noqa: F401  (registers event handlers)
 from .routes import admin, auth, bookings, notifications, trips
@@ -25,6 +25,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     s = get_settings()
+    check_production(s)  # refuses to start with the default JWT secret in production
     bus.inline = s.events_inline
     bus.start()
     scheduler = None

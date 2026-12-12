@@ -4,6 +4,9 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+DEFAULT_JWT_SECRET = "change-me-in-.env"
+
+
 class Settings(BaseSettings):
     """All settings come from environment variables prefixed CARPULA_ (or backend/.env)."""
 
@@ -20,8 +23,11 @@ class Settings(BaseSettings):
                 return "postgresql+psycopg://" + url[len(prefix):]
         return url
 
+    # "production" on the hosted backend (render.yaml); anything else is development or tests.
+    env: str = "development"
+
     # Login tokens (API gateway).
-    jwt_secret: str = "change-me-in-.env"
+    jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_minutes: int = 60 * 24 * 7
     aui_email_domain: str = "aui.ma"
 
@@ -50,6 +56,20 @@ class Settings(BaseSettings):
 
     # Run event handlers inside publish() instead of a worker thread (used by tests).
     events_inline: bool = False
+
+
+class InsecureSettings(RuntimeError):
+    pass
+
+
+def check_production(s: Settings) -> None:
+    """Refuse to run in production with the default login-token secret: anyone could forge logins.
+    Development and tests may use it."""
+    if s.env.strip().lower() == "production" and s.jwt_secret.strip() in ("", DEFAULT_JWT_SECRET):
+        raise InsecureSettings(
+            "CARPULA_JWT_SECRET is still the default. Set it to a long random string "
+            "(32+ characters) before running with CARPULA_ENV=production."
+        )
 
 
 @lru_cache
