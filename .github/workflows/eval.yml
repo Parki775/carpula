@@ -1,0 +1,36 @@
+name: Eval (5x, real agent)
+
+# Manual: Actions -> "Eval (5x, real agent)" -> Run workflow.
+# Calls the real pricing agent 5 times on one fixed case and checks criterion C5 each run
+# (backend/evals/run_eval_5x.py). Costs a few API calls; needs the ANTHROPIC_API_KEY secret.
+# The fake-agent eval (tests/test_eval.py) still runs in CI on every push.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Run the 5x eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CARPULA_AI_ENABLED: "true"
+        run: python evals/run_eval_5x.py
+      - name: Keep results.json
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: backend/evals/results.json
+          if-no-files-found: ignore
