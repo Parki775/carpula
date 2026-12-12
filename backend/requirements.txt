@@ -1,0 +1,17 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+pydantic>=2.7
+pydantic-settings>=2.3
+email-validator>=2.1
+pyjwt>=2.8
+bcrypt>=4.1
+anthropic>=2.5
+prometheus-client>=0.20
+apscheduler>=3.10,<4  # daily fuel price check
+tzdata>=2024.1  # time zones on Windows
+
+# tests
+pytest>=8.2
+httpx>=0.27

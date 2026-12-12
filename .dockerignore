@@ -1,0 +1,8 @@
+node_modules
+.next
+backend
+docs
+devops
+.github
+.env*
+*.tsbuildinfo

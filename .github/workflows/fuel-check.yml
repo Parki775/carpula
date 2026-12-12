@@ -1,0 +1,33 @@
+name: Fuel price check
+
+# Runs the fuel price agent once (python -m app.cli fuel-check). It only proposes prices:
+# an admin still approves them in the console before pricing uses them.
+#
+# Off by default. To turn the daily run on:
+#   1. host the database somewhere GitHub can reach,
+#   2. add repository secrets CARPULA_DATABASE_URL and ANTHROPIC_API_KEY,
+#   3. uncomment the schedule below (05:00 UTC = 06:00 in Morocco).
+# Don't also enable CARPULA_FUEL_WATCH_ENABLED on the server, or the check runs twice a day.
+
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: "0 5 * * *"
+
+jobs:
+  fuel-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m app.cli fuel-check
+        env:
+          CARPULA_DATABASE_URL: ${{ secrets.CARPULA_DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CARPULA_AI_ENABLED: "true"

@@ -1,0 +1,47 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """All settings come from environment variables prefixed CARPULA_ (or backend/.env)."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="CARPULA_", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/carpula"
+
+    # Login tokens (API gateway).
+    jwt_secret: str = "change-me-in-.env"
+    jwt_minutes: int = 60 * 24 * 7
+    aui_email_domain: str = "aui.ma"
+
+    # The Next.js app.
+    cors_origins: list[str] = ["http://localhost:3000"]
+
+    # Times without an offset are read in this zone.
+    timezone: str = "Africa/Casablanca"
+
+    # Shown to riders next to the seat price. No payment is taken.
+    platform_fee: float = 4.0
+
+    # Agents (LLM). They explain the fair price, judge the driver's price and propose fuel
+    # prices; every number comes from code or an admin.
+    # Credentials come from ANTHROPIC_API_KEY (or an `ant auth login` profile).
+    ai_enabled: bool = True
+    ai_model: str = "claude-opus-5-5"
+    ai_timeout_seconds: float = 5.0
+    ai_max_retries: int = 2
+
+    # Fuel price agent: web search for Morocco's pump prices, proposed for admin approval.
+    fuel_watch_enabled: bool = False  # runs the daily check inside the backend (APScheduler)
+    fuel_watch_hour: int = 6  # local time (timezone below)
+    fuel_ai_timeout_seconds: float = 120.0
+    fuel_ai_max_retries: int = 1
+
+    # Run event handlers inside publish() instead of a worker thread (used by tests).
+    events_inline: bool = False
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Carpula">
+  <title>Carpula</title>
+  <style>
+    .tile{fill:#2B1B3D}.sun{fill:#E8643C}.dash{stroke:#2B1B3D}
+    @media (prefers-color-scheme:dark){.tile{fill:#ECEEEA}.sun{fill:#8CC7BB}.dash{stroke:#ECEEEA}}
+  </style>
+  <!-- Horizon: a road running to the horizon under a setting sun. The road is cut out of the tile. -->
+  <path class="tile" fill-rule="evenodd" d="M19 4H45A15 15 0 0 1 60 19V45A15 15 0 0 1 45 60H19A15 15 0 0 1 4 45V19A15 15 0 0 1 19 4ZM30.5 37H33.5L49 56H15Z"/>
+  <path class="sun" d="M19 37A13 13 0 0 1 45 37Z"/>
+  <path class="dash" d="M32 40.5V53" stroke-width="1.8" stroke-dasharray="3 2.6" fill="none"/>
+</svg>

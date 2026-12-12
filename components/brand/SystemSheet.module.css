@@ -1,0 +1,73 @@
+/* Final system sheet on /brand. Panels use the app's tokens from globals.css: data-theme on a panel
+   forces light or dark, without it the panel follows the system setting. The board around them
+   uses the board's own --page-* colours. */
+
+.sheet { display: flex; flex-direction: column; gap: 48px; }
+.block { display: flex; flex-direction: column; gap: 16px; }
+.blockH { margin: 0; font-family: var(--f-sora); font-size: 19px; font-weight: 600; letter-spacing: -0.02em; color: var(--page-ink); }
+.note { margin: 4px 0 0; max-width: 72ch; font-size: 14px; color: var(--page-muted); text-wrap: pretty; }
+.pair { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 980px) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.panel {
+  min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 20px; border-radius: 24px;
+  background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.55;
+  box-shadow: 0 0 0 1px var(--page-line);
+}
+@media (min-width: 900px) { .panel { padding: 28px; } }
+.panelName { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* Logo */
+.logoRow { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .logoRow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .logoRow { grid-template-columns: 1.5fr 1.5fr 1fr 1fr; } }
+.logoPanel { gap: 20px; justify-content: space-between; }
+.sizes { display: flex; align-items: flex-end; gap: 22px; }
+.sizes span { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--muted); }
+.oneColour { background: #ffffff; color: #1b1d20; --logo-tile: #111111; --logo-sun: #ffffff; --muted: #5c6066; }
+.reversed { background: #111111; color: #eceae6; --logo-tile: #ffffff; --logo-sun: #111111; --muted: #a3a6ab; }
+.files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--page-muted); }
+.files code { margin-right: 6px; padding: 2px 7px; border-radius: 6px; font-family: var(--f-jbm); font-size: 12px; color: var(--page-ink); background: var(--page-card); box-shadow: inset 0 0 0 1px var(--page-line); }
+
+/* Colour */
+.swatches { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px 14px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.swatch { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.chip {
+  flex: none; width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 17px; font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.swText { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; line-height: 1.4; }
+.swText strong { font-size: 14px; }
+.swUse { color: var(--muted); }
+.code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+.ratio { font-size: 12px; font-weight: 600; color: var(--danger-ink); }
+.ratio[data-ok] { color: var(--good-ink); }
+
+/* Type */
+.typeList { margin: 0; display: flex; flex-direction: column; }
+.typeRow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 28px; padding: 16px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.typeRow:first-child { padding-top: 0; border-top: 0; }
+.typeRow:last-child { padding-bottom: 0; }
+@media (min-width: 800px) { .typeRow { grid-template-columns: 230px minmax(0, 1fr); } }
+.typeRow dt { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.typeRow dt span { font-size: 12px; color: var(--muted); }
+.typeRow dd { margin: 0; min-width: 0; }
+
+/* Components */
+.group { display: flex; flex-direction: column; gap: 12px; }
+.group + .group { padding-top: 24px; border-top: 1px solid var(--line); }
+.groupH { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.groupNote { margin: -6px 0 0; font-size: 13px; color: var(--muted); }
+.example { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.example figcaption { font-size: 12px; font-weight: 600; color: var(--muted); }
+.badges { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px 16px; }
+.badges div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.badges dt { font-size: 12px; color: var(--muted); }
+.badges dd { margin: 0; }
+.alertIc { flex: none; margin-top: 1px; }
+
+/* Pieces that float in the app (tab bar, toast, notification panel), shown in place here */
+.panel :global(.tabbar) { display: grid; position: static; }
+.panel :global(.toast) { position: static; transform: none; animation: none; width: auto; max-width: 100%; }
+.panel :global(.popover) { position: static; width: auto; max-height: none; overflow: visible; }
