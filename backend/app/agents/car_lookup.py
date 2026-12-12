@@ -172,3 +172,82 @@ def run_car_lookup(make: str, model: str, agent: CarAgent | None = None) -> CarP
         db.refresh(p)
     log.info("car lookup #%s %s %s: %s %s", p.id, make, model, p.status, p.reason)
     return p
+
+
+# ── Drivers whose car isn't listed ─────────────────────────────────────────
+
+def find_listed_car(db, make: str, model: str):
+    """The active car model with this make and model (any letter case), if the list has it."""
+    from sqlalchemy import func, select
+
+    from ..models import CarModel
+
+    return db.scalar(select(CarModel).where(func.lower(CarModel.make) == make.strip().lower(),
+                                            func.lower(CarModel.model) == model.strip().lower(),
+                                            CarModel.active.is_(True)))
+
+
+def waiting_trips(db, label: str):
+    """Trips posted with this typed-in car that have no consumption yet and no saved price."""
+    from sqlalchemy import func, select
+
+    from ..models import Trip
+
+    return list(db.scalars(select(Trip).where(
+        Trip.car_model_id.is_(None), Trip.l_per_100km.is_(None), Trip.price.is_(None),
+        func.lower(Trip.car_label) == label.strip().lower(), Trip.status.in_(("no_price", "pricing")))))
+
+
+def attach_car(db, car) -> list[int]:
+    """Give the waiting trips this (approved) car's figures. The caller commits, then reprices."""
+    ids = []
+    for trip in waiting_trips(db, car.label):
+        trip.car_model_id, trip.car_label = car.id, car.label
+        trip.fuel_type, trip.l_per_100km = car.fuel_type, car.l_per_100km
+        trip.status = "pricing"
+        ids.append(trip.id)
+    return ids
+
+
+def reprice(trip_ids: list[int]) -> None:
+    from ..events import bus
+    from ..models import Trip
+
+    with database.SessionLocal() as db:
+        for tid in trip_ids:
+            t = db.get(Trip, tid)
+            if t is not None:
+                bus.publish("trip.posted", {"trip_id": t.id, "km": t.km, "minutes": t.minutes, "seats": t.seats_total})
+
+
+def lookup_for_driver(make: str, model: str, driver_id: int) -> None:
+    """Runs after a driver posts with a car that isn't listed: look it up, then tell the admins
+    (approve) or, if nothing was found, the driver and the admins (add it by hand)."""
+    from sqlalchemy import func, select
+
+    from ..models import Notification, User
+
+    with database.SessionLocal() as db:
+        already = db.scalar(select(CarProposal.id).where(
+            func.lower(CarProposal.make) == make.lower(), func.lower(CarProposal.model) == model.lower(),
+            CarProposal.status == "pending"))
+    if already:
+        return
+    p = run_car_lookup(make, model)
+    label = f"{p.make} {p.model}"
+    with database.SessionLocal() as db:
+        admins = list(db.scalars(select(User.id).where(User.role == "admin")))
+        if p.status == "pending":
+            for a in admins:
+                db.add(Notification(user_id=a, kind="car.lookup", title="Car to approve",
+                                    body=f"{label}: {p.l_per_100km} L/100 km {p.fuel_type}, found by the car agent. "
+                                         "Check the sources under Car models."[:500]))
+        else:
+            for a in admins:
+                db.add(Notification(user_id=a, kind="car.lookup", title="Car to add by hand",
+                                    body=f"A driver posted with a {label}; the car agent couldn't confirm its "
+                                         f"consumption ({p.reason}). Add it under Car models."[:500]))
+            db.add(Notification(user_id=driver_id, kind="car.lookup", title="Your car needs a check",
+                                body=f"We couldn't find the {label}'s fuel consumption automatically. An admin "
+                                     "will add it, and your ride gets its price then."[:500]))
+        db.commit()

@@ -65,9 +65,16 @@ def _save_car(db, car: CarModel, body: CarIn) -> dict:
 
 @router.post("/car-models", status_code=status.HTTP_201_CREATED)
 def add_car_model(body: CarIn, _: AdminUser, db: DB) -> dict:
+    """Trips posted with this car typed in (and waiting for it) get priced now."""
+    from ..agents.car_lookup import attach_car, reprice
+
     car = CarModel()
     db.add(car)
-    return _save_car(db, car, body)
+    out = _save_car(db, car, body)
+    ids = attach_car(db, car) if car.active else []
+    db.commit()
+    reprice(ids)
+    return out
 
 
 @router.put("/car-models/{car_id}")
@@ -129,7 +136,11 @@ def approve_car_lookup(proposal_id: int, admin: AdminUser, db: DB) -> dict:
     car.fuel_type, car.l_per_100km = p.fuel_type, p.l_per_100km
     db.flush()
     p.status, p.decided_by, p.car_model_id = "approved", admin.id, car.id
+    from ..agents.car_lookup import attach_car, reprice
+
+    ids = attach_car(db, car)  # drivers who typed this car in get their price now
     db.commit()
+    reprice(ids)
     return car_proposal_view(p)
 
 

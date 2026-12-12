@@ -99,6 +99,8 @@ def price_trip(trip_id: int) -> PriceLog | None:
                or rules.missing_car_field(trip.fuel_type, trip.l_per_100km))
         quote = fuel_tolls.quote(db, geo.full_path(trip.origin, trip.destination), trip.fuel_type) if bad is None else None
         missing = bad or (quote.missing if quote else None)
+        if missing == "car_model" and trip.car_label and trip.car_label != "Own car" and trip.car_model_id is None:
+            missing = "car_lookup"  # a typed-in car: the car agent and an admin are confirming it
 
         if missing:
             entry.no_price_field = missing

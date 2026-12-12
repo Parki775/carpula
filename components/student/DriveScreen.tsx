@@ -8,6 +8,7 @@ import { Avatar, BackLink, BookingBadge, ConfirmAction, ErrorNote, Facts, Field,
 function missingText(field: string | null | undefined) {
   if (!field) return "Something needed for the price is missing.";
   if (field.startsWith("gas_price")) return `Today's ${field.split(":")[1] ?? "fuel"} price isn't set yet.`;
+  if (field === "car_lookup") return "We're looking up your car's fuel consumption and an admin is confirming it. Your price appears here as soon as that's done.";
   if (field === "car_model") return "The trip has no car, so we can't work out the fuel cost.";
   if (field === "l_per_100km") return "Your car's consumption (L/100 km) is missing or not realistic.";
   if (field === "fuel_type") return "Your car's fuel (diesel or petrol) is missing.";

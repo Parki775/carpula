@@ -1,6 +1,6 @@
 import { ArrowsDownUpIcon, CheckIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { api, useApi, type CarModel, type FuelType, type RoutePreview, type Trip } from "@/lib/api";
+import { api, useApi, type CarModel, type RoutePreview, type Trip } from "@/lib/api";
 import { day, fmtMin, IFRANE, placeLabel, plural } from "@/lib/format";
 import { ErrorNote, Facts, Field, PlaceSelect, type Nav } from "./ui";
 
@@ -31,8 +31,8 @@ export function PostScreen({ nav }: { nav: Nav }) {
   const [skipped, setSkipped] = useState<string[]>([]);
   const cars = useApi<CarModel[]>("/cars").data ?? [];
   const [carChoice, setCarChoice] = useState(""); // a car id, "own", or "" for the first car
-  const [ownFuel, setOwnFuel] = useState<FuelType>("diesel");
-  const [ownL100, setOwnL100] = useState("");
+  const [ownMake, setOwnMake] = useState("");
+  const [ownModel, setOwnModel] = useState("");
   const car = carChoice === "own" ? null : cars.find((c) => String(c.id) === carChoice) ?? cars[0] ?? null;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,7 @@ export function PostScreen({ nav }: { nav: Nav }) {
   const routeError = from === to ? "Pick two different places." : previewReq.error && !preview ? previewReq.error : "";
   const carSummary = car
     ? `${car.label}, ${car.fuel_type}, ${car.l_per_100km} L/100 km`
-    : ownL100 ? `Own car, ${ownFuel}, ${ownL100} L/100 km` : "Own car, consumption missing";
+    : ownMake.trim() && ownModel.trim() ? `${ownMake.trim()} ${ownModel.trim()}, consumption looked up for you` : "Your car: make and model missing";
 
   const publish = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +58,7 @@ export function PostScreen({ nav }: { nav: Nav }) {
         body: {
           origin: from, destination: to, departure_at: `${date}T${dep}`, seats, detour_km: detour,
           skip_stops: skipped.filter((p) => middle.includes(p)),
-          ...(car ? { car_model_id: car.id } : { fuel_type: ownFuel, l_per_100km: ownL100 ? Number(ownL100) : null }),
+          ...(car ? { car_model_id: car.id } : { car_make: ownMake.trim(), car_model: ownModel.trim() }),
         },
       });
       nav.openDrive(trip.id);
@@ -125,21 +125,22 @@ export function PostScreen({ nav }: { nav: Nav }) {
               </select>
             </Field>
             {!car && (
-              <div className="row g12 wrap">
-                <div className="grow" style={{ minWidth: 160 }}>
-                  <Field label="Fuel" htmlFor="post-fuel">
-                    <select id="post-fuel" className="select" value={ownFuel} onChange={(e) => setOwnFuel(e.target.value as FuelType)}>
-                      <option value="diesel">Diesel</option>
-                      <option value="petrol">Petrol</option>
-                    </select>
-                  </Field>
+              <div className="stack g8">
+                <div className="row g12 wrap">
+                  <div className="grow" style={{ minWidth: 160 }}>
+                    <Field label="Make" htmlFor="post-make">
+                      <input id="post-make" className="input" required minLength={2} maxLength={60} autoComplete="off"
+                        placeholder="Kia" value={ownMake} onChange={(e) => setOwnMake(e.target.value)} />
+                    </Field>
+                  </div>
+                  <div className="grow" style={{ minWidth: 160 }}>
+                    <Field label="Model and engine" htmlFor="post-model" help="As on the car's papers, e.g. Picanto 1.0 MPI.">
+                      <input id="post-model" className="input" required maxLength={80} autoComplete="off"
+                        placeholder="Picanto 1.0" value={ownModel} onChange={(e) => setOwnModel(e.target.value)} />
+                    </Field>
+                  </div>
                 </div>
-                <div className="grow" style={{ minWidth: 160 }}>
-                  <Field label="Consumption, L/100 km" htmlFor="post-l100" help="From the car's papers, mixed driving.">
-                    <input id="post-l100" className="input num" type="number" inputMode="decimal" min={2} max={25} step={0.1} required
-                      placeholder="5.5" value={ownL100} onChange={(e) => setOwnL100(e.target.value)} />
-                  </Field>
-                </div>
+                <p className="muted small">Our car agent looks up its fuel consumption and an admin confirms it. Your ride is posted now and gets its price as soon as that&apos;s done.</p>
               </div>
             )}
           </section>

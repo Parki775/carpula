@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Body, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -28,7 +28,11 @@ class TripIn(BaseModel):
     detour_km: int = Field(default=0, ge=0, le=30)
     skip_stops: list[str] = Field(default_factory=list, description="Places on the way the driver won't stop at.")
     car_model_id: int | None = Field(default=None, description="A car from GET /cars.")
-    # Or the driver's own car, typed in. Missing values mean "no price", never a guess (K1).
+    # A car that isn't listed: its make and model. The car agent looks up its consumption and an
+    # admin approves it; until then the trip has no price (never a guess, K1).
+    car_make: str | None = Field(default=None, min_length=2, max_length=60)
+    car_model: str | None = Field(default=None, min_length=1, max_length=80)
+    # Or the driver's own figures, typed in. Missing values mean "no price", never a guess (K1).
     fuel_type: Literal["diesel", "petrol"] | None = None
     l_per_100km: Decimal | None = Field(default=None, gt=0, le=30)
 
@@ -109,19 +113,29 @@ def route_preview(board: str = Query(alias="from"), alight: str = Query(alias="t
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def post_trip(body: TripIn, user: CurrentUser, db: DB) -> dict:
+def post_trip(body: TripIn, user: CurrentUser, db: DB, background: BackgroundTasks) -> dict:
     path = route_between(body.origin, body.destination)
     departure = tl.from_user(body.departure_at)
     if departure - tl.now() <= tl.CLOSE_BEFORE:
         raise unprocessable("Departure must be more than 1 hour from now.")
 
     car_label, fuel_type, l100 = None, body.fuel_type, body.l_per_100km
-    if body.car_model_id is not None:
-        car = db.get(CarModel, body.car_model_id)
+    car_id, look_up = body.car_model_id, None
+    if car_id is None and body.car_make and body.car_model:
+        from ..agents.car_lookup import find_listed_car
+
+        listed = find_listed_car(db, body.car_make, body.car_model)
+        if listed is not None:
+            car_id = listed.id
+        else:
+            make, model = " ".join(body.car_make.split()), " ".join(body.car_model.split())
+            car_label, fuel_type, l100, look_up = f"{make} {model}", None, None, (make, model)
+    if car_id is not None:
+        car = db.get(CarModel, car_id)
         if car is None or not car.active:
             raise unprocessable("Unknown car model.")
         car_label, fuel_type, l100 = car.label, car.fuel_type, car.l_per_100km
-    elif fuel_type or l100:
+    elif look_up is None and (fuel_type or l100):
         car_label = "Own car"
 
     stops = [p for p in path if p in (body.origin, body.destination) or p not in body.skip_stops]
@@ -131,7 +145,7 @@ def post_trip(body: TripIn, user: CurrentUser, db: DB) -> dict:
     trip = Trip(
         driver_id=user.id, origin=body.origin, destination=body.destination, departure_at=departure,
         seats_total=body.seats, detour_km=body.detour_km, km=km, minutes=minutes, status="pricing",
-        car_model_id=body.car_model_id, car_label=car_label, fuel_type=fuel_type,
+        car_model_id=car_id, car_label=car_label, fuel_type=fuel_type,
         l_per_100km=None if l100 is None else Decimal(l100).quantize(Decimal("0.1")),
         stops=[TripStop(position=i, place=p, km_from_start=o[0], min_from_start=o[1])
                for i, (p, o) in enumerate(zip(stops, offsets))],
@@ -139,6 +153,10 @@ def post_trip(body: TripIn, user: CurrentUser, db: DB) -> dict:
     db.add(trip)
     db.commit()
     bus.publish("trip.posted", {"trip_id": trip.id, "km": km, "minutes": minutes, "seats": body.seats})
+    if look_up:
+        from ..agents.car_lookup import lookup_for_driver
+
+        background.add_task(lookup_for_driver, look_up[0], look_up[1], user.id)
     db.refresh(trip)
     return view(db, trip, user.id)
 
