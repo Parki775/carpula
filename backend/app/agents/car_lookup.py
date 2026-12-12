@@ -69,8 +69,8 @@ class GeminiCarAgent:
         from .gemini_web import search
 
         car = user.split("Car: ", 1)[-1].split(". Find", 1)[0]
-        reply = search(system, user, timeout, queries=[f"{car} consommation mixte l/100 km fiche technique",
-                                                       f"{car} fuel consumption l/100km WLTP"])
+        reply = search(system, user, timeout, queries=[f"{car} fiche technique consommation",
+                                                       f"{car} fuel consumption specs"])
         return FuelReply(text=reply.text, seen_urls=reply.seen_urls)
 
 
