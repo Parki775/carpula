@@ -5,7 +5,7 @@ name: Fuel price check
 #
 # Off by default. To turn the daily run on:
 #   1. host the database somewhere GitHub can reach,
-#   2. add repository secrets CARPULA_DATABASE_URL and ANTHROPIC_API_KEY,
+#   2. add repository secrets CARPULA_DATABASE_URL and GEMINI_API_KEY (or ANTHROPIC_API_KEY),
 #   3. uncomment the schedule below (05:00 UTC = 06:00 in Morocco).
 # Don't also enable CARPULA_FUEL_WATCH_ENABLED on the server, or the check runs twice a day.
 
@@ -26,8 +26,15 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
-      - run: python -m app.cli fuel-check
+      - name: Fuel check
         env:
-          CARPULA_DATABASE_URL: ${{ secrets.CARPULA_DATABASE_URL }}
+          # Without a database secret it runs on a throwaway copy of the demo data (a dry run).
+          CARPULA_DATABASE_URL: ${{ secrets.CARPULA_DATABASE_URL || 'sqlite:///./dry-run.db' }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CARPULA_AI_PROVIDER: ${{ secrets.GEMINI_API_KEY != '' && 'gemini' || 'claude' }}
           CARPULA_AI_ENABLED: "true"
+        run: |
+          python -m app.cli init-db
+          python -m app.cli seed-demo --if-empty > /dev/null
+          python -m app.cli fuel-check

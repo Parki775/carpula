@@ -166,6 +166,23 @@ class ClaudeFuelAgent:
         return FuelReply(text=text, seen_urls=seen)
 
 
+class GeminiFuelAgent:
+    """Gemini with Google Search and URL reading (free tier works). Same checks as Claude's run."""
+
+    def __call__(self, system: str, user: str, timeout: float) -> FuelReply:
+        from .gemini_web import search
+
+        reply = search(system, user, timeout)
+        return FuelReply(text=reply.text, seen_urls=reply.seen_urls)
+
+
+def make_fuel_agent() -> FuelAgent:
+    """The fuel agent for CARPULA_AI_PROVIDER ("claude" or "gemini")."""
+    if get_settings().ai_provider.strip().lower() == "gemini":
+        return GeminiFuelAgent()
+    return ClaudeFuelAgent()
+
+
 def _urls_in(content) -> set[str]:
     urls: set[str] = set()
     for block in content:
@@ -278,7 +295,7 @@ def check_price(p: PriceOut, last: Decimal | None, seen_urls: set[str], today: d
 # ── The run ──────────────────────────────────────────────────────────────
 
 def default_agent() -> FuelAgent | None:
-    return ClaudeFuelAgent() if get_settings().ai_enabled else None
+    return make_fuel_agent() if get_settings().ai_enabled else None
 
 
 agent_factory: Callable[[], FuelAgent | None] = default_agent

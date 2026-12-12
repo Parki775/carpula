@@ -106,10 +106,10 @@ def ai_check() -> None:
 
 
 def fuel_check() -> None:
-    from .agents.fuel_watch import ClaudeFuelAgent, run_fuel_check
+    from .agents.fuel_watch import make_fuel_agent, run_fuel_check
 
     print("Searching the web for Morocco's pump prices (can take a minute)...")
-    c = run_fuel_check(ClaudeFuelAgent())
+    c = run_fuel_check(make_fuel_agent())
     print(f"Check #{c.id}: {c.result} (agent {c.agent_status}, {c.agent_latency_ms} ms, {c.agent_attempts} attempt(s))")
     if c.reason:
         print("Reason:", c.reason)
