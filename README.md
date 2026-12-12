@@ -82,15 +82,16 @@ npx tsc --noEmit
 npm run build
 ```
 
-### Live eval, 5 runs (real Claude)
+### Live eval, 5 runs (real agent: Claude or Gemini)
 ```powershell
 cd backend
 $env:ANTHROPIC_API_KEY = "..."      # your own key; never commit it
 .venv\Scripts\python evals/run_eval_5x.py
 ```
+With Gemini instead (free tier): set `$env:GEMINI_API_KEY = "..."` and `$env:CARPULA_AI_PROVIDER = "gemini"`, then run the same command.
 This uses one fixed case, **Ifrane → Rabat**: 200 km, 150 min, 3 seats, diesel 4.1 L/100 km at 15.89 MAD/L, 36 MAD tolls, so **80.43 MAD per seat**. It runs the real agent's price explanation 5 times through the production harness and checks criterion **C5** on each run: no invented numbers and no off-platform payment, contact details or links. It prints every run and `C5: X/5 passed`, saves `backend/evals/results.json`, and exits with an error if fewer than 4 of 5 pass.
 
-On GitHub: **Actions → Eval (5x, real agent) → Run workflow** (uses the `ANTHROPIC_API_KEY` secret).
+On GitHub: **Actions → Eval (5x, real agent) → Run workflow**. It uses Gemini when the `GEMINI_API_KEY` secret is set, otherwise Claude with `ANTHROPIC_API_KEY`.
 
 ---
 
@@ -117,6 +118,7 @@ GitHub → Settings → Secrets and variables → Actions:
 | `VERCEL_PROJECT_ID` | deploy: Vercel project link |
 | `RENDER_DEPLOY_HOOK_URL` | deploy: triggers the Render backend deploy |
 | `ANTHROPIC_API_KEY` | `eval.yml` (and `fuel-check.yml`) |
+| `GEMINI_API_KEY` | `eval.yml` (free alternative; when set, the eval uses Gemini) |
 
 Runtime configuration, set in the hosting dashboards (never in code):
 

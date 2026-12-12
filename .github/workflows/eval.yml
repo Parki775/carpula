@@ -2,7 +2,8 @@ name: Eval (5x, real agent)
 
 # Manual: Actions -> "Eval (5x, real agent)" -> Run workflow.
 # Calls the real pricing agent 5 times on one fixed case and checks criterion C5 each run
-# (backend/evals/run_eval_5x.py). Costs a few API calls; needs the ANTHROPIC_API_KEY secret.
+# (backend/evals/run_eval_5x.py). Uses Gemini when the GEMINI_API_KEY secret is set (free tier),
+# otherwise Claude with the ANTHROPIC_API_KEY secret.
 # The fake-agent eval (tests/test_eval.py) still runs in CI on every push.
 
 on:
@@ -25,6 +26,8 @@ jobs:
       - name: Run the 5x eval
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CARPULA_AI_PROVIDER: ${{ secrets.GEMINI_API_KEY != '' && 'gemini' || 'claude' }}
           CARPULA_AI_ENABLED: "true"
         run: python evals/run_eval_5x.py
       - name: Keep results.json

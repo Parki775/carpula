@@ -23,13 +23,13 @@ from ..config import get_settings
 from ..events import bus
 from ..models import PriceLog, Trip
 from . import fuel_tolls, harness, rules
-from .agent import Agent, ClaudeAgent
+from .agent import Agent, ClaudeAgent, make_agent
 
 log = logging.getLogger("carpula.orchestrator")
 
 
 def default_agent() -> Agent | None:
-    return ClaudeAgent() if get_settings().ai_enabled else None
+    return make_agent() if get_settings().ai_enabled else None
 
 
 # Tests replace this to avoid calling the real model.

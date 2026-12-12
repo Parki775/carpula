@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # Credentials come from ANTHROPIC_API_KEY (or an `ant auth login` profile).
     ai_enabled: bool = True
     ai_model: str = "claude-opus-5-5"
+    # "claude" (default) or "gemini". Gemini reads its key from GEMINI_API_KEY (free tier works).
+    ai_provider: str = "claude"
+    gemini_model: str = "gemini-2.5-flash"
     ai_timeout_seconds: float = 5.0
     ai_max_retries: int = 2
 

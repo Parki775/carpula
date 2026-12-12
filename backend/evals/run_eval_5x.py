@@ -91,11 +91,13 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=30.0, help="seconds per agent call (default 30)")
     args = parser.parse_args()
 
-    from app.pricing.agent import ClaudeAgent
+    from app.pricing.agent import make_agent
 
     print(f"C5 eval: {RUNS} runs, Ifrane -> Rabat, expected {EXPECTED_PER_SEAT} MAD/seat, "
-          f"model {get_settings().ai_model}\n")
-    report = run(ClaudeAgent(), timeout=args.timeout, max_retries=get_settings().ai_max_retries)
+          f"provider {get_settings().ai_provider}, model "
+          f"{get_settings().gemini_model if get_settings().ai_provider == 'gemini' else get_settings().ai_model}\n")
+    agent = make_agent()
+    report = run(agent, timeout=args.timeout, max_retries=get_settings().ai_max_retries)
     RESULTS.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
     summary = f"C5: {report['passed']}/{report['total']} passed"
