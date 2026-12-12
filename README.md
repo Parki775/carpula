@@ -6,10 +6,10 @@ Every trip gets a **fair price per seat**, calculated in code from distance, the
 
 | | |
 |---|---|
-| Live app | <HOSTED_URL> |
-| API | <API_URL> (`/docs` for the API reference) |
-| Status page (KPIs) | <HOSTED_URL>/status |
-| Repository | <REPO_URL> |
+| Live app | https://carpula.vercel.app |
+| API | https://carpula-api.onrender.com (`/docs` for the API reference) |
+| Status page (KPIs) | https://carpula.vercel.app/status |
+| Repository | https://github.com/Parki775/carpula |
 
 **Team:** Mohammed El Moubaraki (Parki), Sophia, Aya, Kawtar, Abdo
 
@@ -63,7 +63,7 @@ With Docker instead: `docker compose up --build` (see the top of `docker-compose
 | `salma@aui.ma` | Rider (student) |
 | `admin@aui.ma` | Admin (opens the admin console) |
 
-All demo accounts share one password: `DEMO_PASSWORD` in [`backend/app/demo.py`](backend/app/demo.py). `seed-demo` also prints it. On the hosted app, run `seed-demo` once against the production database to create these accounts.
+All demo accounts share one password: `DEMO_PASSWORD` in [`backend/app/demo.py`](backend/app/demo.py). `seed-demo` also prints it. The hosted app loads these accounts automatically on start. Its free instance sleeps when idle, so the first request can take about a minute.
 
 ---
 
@@ -122,10 +122,11 @@ Runtime configuration, set in the hosting dashboards (never in code):
 
 | Variable | Where | Value |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | Vercel | Public backend URL, e.g. <API_URL> |
-| `CARPULA_DATABASE_URL` | Render | `postgresql+psycopg://USER:PASSWORD@HOST:5432/DB` |
+| `NEXT_PUBLIC_API_URL` | Vercel | Public backend URL, e.g. https://carpula-api.onrender.com |
+| `CARPULA_DATABASE_URL` | Render | Hosted demo: `sqlite:////app/carpula.db` (inside the service). Any Postgres URL works too. |
+| `CARPULA_SEED_DEMO` | Render | `true`: reloads the demo accounts and trips on start (the free instance's disk is wiped on every restart) |
 | `CARPULA_JWT_SECRET` | Render | Long random string (32+ chars). The backend **refuses to start** in production with the default. |
-| `CARPULA_CORS_ORIGINS` | Render | `["<HOSTED_URL>"]` |
+| `CARPULA_CORS_ORIGINS` | Render | `["https://carpula.vercel.app"]` |
 | `ANTHROPIC_API_KEY` | Render | Anthropic API key (only if the AI is on) |
 | `CARPULA_AI_ENABLED` | Render | `true` or `false`. Prices work either way; only the AI text needs it. |
 | `CARPULA_ENV` | Render | `production` |
@@ -151,6 +152,6 @@ Runtime configuration, set in the hosting dashboards (never in code):
 | **C5 pass rate** (agent) | % of AI outputs in the last 24 h that passed the C5 output filter | **< 90 %** |
 
 Where to see them:
-- **<HOSTED_URL>/status**: public page that turns red past a threshold and refreshes every 30 s.
-- **`GET <API_URL>/kpi`**: the same numbers as JSON.
+- **https://carpula.vercel.app/status**: public page that turns red past a threshold and refreshes every 30 s.
+- **`GET https://carpula-api.onrender.com/kpi`**: the same numbers as JSON.
 - **Grafana** (local, `docker compose up`, http://localhost:3001): the "Carpula KPIs" dashboard with these 2 panels.
